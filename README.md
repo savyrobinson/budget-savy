@@ -4,7 +4,7 @@ A personal budgeting app for iPhone. It links your bank, cards and loans through
 
 Each person runs **their own copy**. Your data stays in your own accounts and nobody else can see it.
 
-> This is the starter version: sign in, link accounts, and see balances and transactions. Budgets, categories, goals and the rest are being added.
+> Current version: budget categories with pace, reviewing and approving purchases, adding purchases by hand, account nicknames. Notifications, bills, goals and reports are being added.
 
 ## Set up your own copy
 
@@ -60,6 +60,10 @@ Tap **Link an account**, pick any bank, and sign in with **user_good** / **pass_
 1. In Plaid, request Production access (free Trial plan).
 2. In Vercel, change `PLAID_SECRET` to your **Production** secret and `PLAID_ENV` to `production`, then redeploy.
 3. Link your real accounts in the app.
+
+## Database updates
+
+Some app updates also need a small database change. Those are in `supabase/updates/`, numbered in order. Run each new one once in **Supabase → SQL Editor → New query → Run**. (A brand-new setup only needs `supabase/schema.sql`, which already includes them.)
 
 ## Getting updates
 
