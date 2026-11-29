@@ -1,0 +1,110 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabaseBrowser";
+import { shiftMonth, thisMonth, needsReview } from "@/lib/budget";
+import BudgetTab from "./BudgetTab";
+import ActivityTab from "./ActivityTab";
+import AccountsTab from "./AccountsTab";
+import SettingsTab from "./SettingsTab";
+import CategorySetup from "./CategorySetup";
+import TxSheet from "./TxSheet";
+import AddSheet from "./AddSheet";
+
+const TABS = [
+  ["budget", "Budget"],
+  ["activity", "Activity"],
+  ["accounts", "Accounts"],
+  ["settings", "Settings"],
+];
+
+// Reads every row of a table in pages (Supabase returns at most 1,000 at a time).
+async function readAll(query) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+export default function AppShell({ session, plaidEnv }) {
+  const [tab, setTab] = useState("budget");
+  const [cats, setCats] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [tx, setTx] = useState([]);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [openTx, setOpenTx] = useState(null);   // id of the purchase being reviewed
+  const [addOpen, setAddOpen] = useState(null); // null = closed, {} = new, {edit: tx} = editing
+
+  const api = useCallback(async (path, body) => {
+    const r = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify(body || {}),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    return j;
+  }, [session]);
+
+  const load = useCallback(async () => {
+    try {
+      const since = `${shiftMonth(thisMonth(), -12)}-01`;
+      const [c, a, t] = await Promise.all([
+        readAll(() => supabase.from("categories").select("*").order("sort").order("created_at")),
+        readAll(() => supabase.from("accounts").select("*").order("type")),
+        readAll(() => supabase.from("transactions").select("*").gte("date", since).order("date", { ascending: false }).order("id")),
+      ]);
+      setCats(c); setAccounts(a); setTx(t); setError("");
+    } catch (e) { setError(e.message); setCats((x) => x ?? []); }
+  }, []);
+
+  // Load, then quietly pull anything new from the bank each time the app opens.
+  useEffect(() => {
+    load().then(() => api("/api/plaid/sync").then((r) => { if (r.added || r.modified || r.removed) load(); }).catch(() => {}));
+  }, [load, api]);
+
+  const flash = useCallback((m) => { setToast(m); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(""), 2200); }, []);
+
+  const reviewCount = useMemo(() => (cats ? tx.filter((t) => needsReview(t, cats)).length : 0), [tx, cats]);
+
+  // Save changes to one transaction, update the screen right away.
+  const saveTx = useCallback(async (id, patch) => {
+    setTx((list) => list.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    const { error } = await supabase.from("transactions").update(patch).eq("id", id);
+    if (error) { setError(error.message); load(); }
+  }, [load]);
+
+  if (cats === null) return <main className="wrap"><p className="muted">Loading…</p></main>;
+  if (!cats.length) return <CategorySetup userId={session.user.id} onDone={load} error={error} />;
+
+  const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats };
+  const current = tx.find((t) => t.id === openTx);
+
+  return (
+    <>
+      <main className="wrap withnav">
+        {plaidEnv === "sandbox" && <div className="banner sm">Test mode: bank data is fake (Plaid Sandbox).</div>}
+        {error && <div className="err">{error}</div>}
+        {tab === "budget" && <BudgetTab {...ctx} reviewCount={reviewCount} goActivity={() => setTab("activity")} />}
+        {tab === "activity" && <ActivityTab {...ctx} />}
+        {tab === "accounts" && <AccountsTab {...ctx} />}
+        {tab === "settings" && <SettingsTab {...ctx} />}
+      </main>
+
+      <nav className="tabs" aria-label="Pages">
+        {TABS.map(([id, label]) => (
+          <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>
+            {label}{id === "activity" && reviewCount > 0 && <span className="badge">{reviewCount}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {current && <TxSheet {...ctx} t={current} onClose={() => setOpenTx(null)} />}
+      {addOpen && <AddSheet {...ctx} edit={addOpen.edit} onClose={() => setAddOpen(null)} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </>
+  );
+}

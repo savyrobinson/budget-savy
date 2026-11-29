@@ -1,0 +1,26 @@
+// Setup check: says which settings are in place (never shows the values).
+import { SUPABASE_URL, SUPABASE_PUBLIC_KEY, SUPABASE_SECRET_KEY, PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV, ALLOWED_EMAILS } from "@/lib/config";
+import { admin } from "@/lib/supabaseAdmin";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const checks = {
+    supabaseUrl: Boolean(SUPABASE_URL),
+    supabasePublicKey: Boolean(SUPABASE_PUBLIC_KEY),
+    supabaseSecretKey: Boolean(SUPABASE_SECRET_KEY),
+    plaidKeys: Boolean(PLAID_CLIENT_ID && PLAID_SECRET),
+    allowedEmails: ALLOWED_EMAILS.length > 0,
+    database: false,
+    categories: false,
+  };
+  if (checks.supabaseUrl && checks.supabaseSecretKey) {
+    try {
+      const { error } = await admin().from("plaid_items").select("item_id", { head: true, count: "exact" });
+      checks.database = !error;
+      const c = await admin().from("categories").select("id", { head: true, count: "exact" });
+      checks.categories = !c.error;
+    } catch (_) {}
+  }
+  return Response.json({ plaidEnv: PLAID_ENV, checks });
+}
