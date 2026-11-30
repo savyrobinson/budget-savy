@@ -82,7 +82,7 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
         {S.groups.bills.map((c) => {
           const paid = S.billsPaid(c);
           const fund = isFundBill(c) ? c.fund : null;
-          const due = fund ? null : dueDateIn(month, c.due_day);
+          const due = fund || c.partLines ? null : dueDateIn(month, c.due_day);
           const late = !paid && due && isNow && due < todayStr();
           return (
             <div key={c.id}>
@@ -102,7 +102,9 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
                       <span className={`tag ${paid ? "good" : late ? "need" : c.spent > 0 ? "" : "need"}`}>
                         {paid ? "Paid" : c.spent > 0 ? `${money(c.spent)} paid so far` : late ? "Past due date" : "Not paid yet"}
                       </span>
-                      {due && !paid ? ` Due ${shortDate(due)}` : ""}{c.autopay ? " · Autopay" : ""}
+                      {c.partLines ? c.partLines.map((p) => (
+                        <span key={p.id} className="partst"> {p.paid ? "✓" : "○"} {p.name || "Part"}{!p.paid && p.date ? ` ${shortDate(p.date)}` : ""}</span>
+                      )) : due && !paid ? ` Due ${shortDate(due)}` : ""}{c.autopay ? " · Autopay" : ""}
                       {paid && c.spent > c.budget * 1.05 ? ` · ${money(c.spent)} this month` : ""}
                     </>
                   )}

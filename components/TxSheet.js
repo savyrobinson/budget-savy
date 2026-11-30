@@ -3,14 +3,16 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { GROUPS, TRANSFER, effectiveCategory } from "@/lib/budget";
 import { money, dayLabel } from "@/lib/format";
-import { isFundBill, fundRole } from "@/lib/bills";
+import { isFundBill, fundRole, hasParts, partOf } from "@/lib/bills";
+import { supabase as sb } from "@/lib/supabaseBrowser";
 
 // The purchase screen: pick a category, add a note, approve.
-export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError }) {
+export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats }) {
   const [sel, setSel] = useState(() => effectiveCategory(t, cats));
   const [note, setNote] = useState(t.note || "");
   const [delArmed, setDelArmed] = useState(false);
   const [role, setRole] = useState(() => fundRole(t));
+  const [part, setPart] = useState(() => partOf(t, cats.find((c) => c.id === effectiveCategory(t, cats))));
 
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose();
@@ -25,7 +27,15 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
 
   async function save() {
-    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true, fund_role: isFundBill(cat) ? role : null });
+    const partId = hasParts(cat) ? part || partOf(t, cat) : null;
+    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true, fund_role: isFundBill(cat) ? role : null, bill_part: partId });
+    // Learn the company name for a part the first time you pick it.
+    const p = partId && cat.parts.find((x) => x.id === partId);
+    if (p && !p.match && (t.merchant || t.description)) {
+      const parts = cat.parts.map((x) => (x.id === partId ? { ...x, match: (t.merchant || t.description).slice(0, 30) } : x));
+      setCats?.((l) => l.map((x) => (x.id === cat.id ? { ...x, parts } : x)));
+      await sb.from("categories").update({ parts }).eq("id", cat.id);
+    }
     flash(sel === TRANSFER ? "Saved as a transfer" : `Saved to ${cat?.name}`);
     onClose();
   }
@@ -63,6 +73,15 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
           <div className="chiphdr">Not spending</div>
           {chip(TRANSFER, "Transfer between my accounts")}
         </div>
+
+        {hasParts(cat) && (
+          <div className="field">
+            <div className="fieldlbl">Which {cat.name.toLowerCase()} bill?</div>
+            <div className="chips">
+              {cat.parts.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={(part || partOf(t, cat)) === p.id} onClick={() => setPart(p.id)}>{p.name || "Part"}</button>)}
+            </div>
+          </div>
+        )}
 
         {isFundBill(cat) && (
           <div className="field">

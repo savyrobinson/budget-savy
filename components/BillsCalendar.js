@@ -39,8 +39,8 @@ export default function BillsCalendar({ items, month }) {
       {upcoming.length ? (
         <div className="list">
           {upcoming.map((i) => (
-            <div className="row" key={`${i.c.id}${i.kind}`}>
-              <div className="name">{i.kind === "set_aside" ? `Set aside: ${i.c.name}` : i.c.name}</div>
+            <div className="row" key={`${i.c.id}${i.kind}${i.part?.id || ""}`}>
+              <div className="name">{i.kind === "set_aside" ? `Set aside: ${i.c.name}` : i.part ? `${i.part.name || "Part"} · ${i.c.name}` : i.c.name}</div>
               <div className="amt">{money(i.amount)}</div>
               <div className="sub">
                 {i.date < today ? <span className="tag need">Past due date</span> : <span className="tag">{i.date === today ? "Today" : shortDate(i.date)}</span>}

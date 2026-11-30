@@ -137,3 +137,6 @@ label.toggle small{font-weight:400;text-transform:none;letter-spacing:0}
 .num{font-variant-numeric:tabular-nums}
 .billset{display:grid;gap:12px;padding:10px 12px;border-radius:12px;background:var(--sunk)}
 input[type=date],input[type=number]{width:100%}
+.part{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.partrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.partst{white-space:nowrap;margin-right:6px}

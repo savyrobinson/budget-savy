@@ -153,3 +153,7 @@ alter table public.transactions add column if not exists fund_role text;  -- set
 -- Reminder bookkeeping and your time zone (so reminders go out on the right day).
 alter table public.user_settings add column if not exists bill_reminders jsonb not null default '{}'::jsonb;
 alter table public.user_settings add column if not exists timezone text;
+
+-- Bill parts (also in updates/005-bill-parts.sql)
+alter table public.categories   add column if not exists parts     jsonb not null default '[]'::jsonb; -- [{id, name, amount, due_day, match}]
+alter table public.transactions add column if not exists bill_part text;                             -- which part a charge belongs to
