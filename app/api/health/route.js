@@ -13,6 +13,7 @@ export async function GET() {
     allowedEmails: ALLOWED_EMAILS.length > 0,
     database: false,
     categories: false,
+    notifications: false,
   };
   if (checks.supabaseUrl && checks.supabaseSecretKey) {
     try {
@@ -20,6 +21,8 @@ export async function GET() {
       checks.database = !error;
       const c = await admin().from("categories").select("id", { head: true, count: "exact" });
       checks.categories = !c.error;
+      const n = await admin().from("user_settings").select("user_id", { head: true, count: "exact" });
+      checks.notifications = !n.error;
     } catch (_) {}
   }
   return Response.json({ plaidEnv: PLAID_ENV, checks });

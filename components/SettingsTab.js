@@ -3,8 +3,9 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { GROUPS, TYPES, r2 } from "@/lib/budget";
 import { money } from "@/lib/format";
+import { NotificationSettings, LockSetting } from "./AlertSettings";
 
-export default function SettingsTab({ cats, setCats, load, session, flash, setError }) {
+export default function SettingsTab({ cats, setCats, load, session, flash, setError, api }) {
   const [open, setOpen] = useState(null);
   const [del, setDel] = useState(null);
 
@@ -34,6 +35,9 @@ export default function SettingsTab({ cats, setCats, load, session, flash, setEr
   return (
     <>
       <h1>Settings</h1>
+      <NotificationSettings api={api} session={session} flash={flash} setError={setError} />
+      <LockSetting session={session} flash={flash} setError={setError} />
+      <h2 style={{ marginTop: 8 }}>Budget</h2>
       <div className="card sumrows">
         <div><span>Income</span><b>{money(total("income"))}</b></div>
         <div><span>Bills</span><b>{money(total("bills"))}</b></div>

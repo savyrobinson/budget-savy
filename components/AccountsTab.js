@@ -11,7 +11,7 @@ const GROUPS = [
   ["Other", (a) => !["depository", "credit", "loan"].includes(a.type)],
 ];
 
-export default function AccountsTab({ accounts, api, load, flash, setError }) {
+export default function AccountsTab({ accounts, api, load, flash, setError, plaidEnv }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(null);
   const [nick, setNick] = useState("");
@@ -24,6 +24,12 @@ export default function AccountsTab({ accounts, api, load, flash, setError }) {
       await load();
     } catch (e) { setError(e.message); }
     setBusy(false);
+  }
+  async function testPurchase() {
+    setError("");
+    flash("Sending in about 8 seconds. Go to your Home Screen now.");
+    try { const r = await api("/api/test-purchase"); if (!r.sent) setError("The test purchase was added, but no notification went out. Turn on notifications in Settings first."); await load(); }
+    catch (e) { setError(e.message); }
   }
   async function saveNick(a) {
     const { error } = await supabase.from("accounts").update({ nickname: nick.trim() || null }).eq("id", a.id);
@@ -42,6 +48,13 @@ export default function AccountsTab({ accounts, api, load, flash, setError }) {
         <button className="btn" onClick={sync} disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
       </div>
 
+      {plaidEnv === "sandbox" && accounts.length > 0 && (
+        <div className="card">
+          <h2>Test a notification</h2>
+          <span className="sm muted">Test mode only. Makes up a new purchase and sends its notification in about 8 seconds, so you can leave the app and watch it arrive.</span>
+          <button className="btn" onClick={testPurchase}>Simulate a new purchase</button>
+        </div>
+      )}
       {accounts.length > 0 && (
         <div className="card sumrows">
           <div><span>Cash</span><b>{money(cash)}</b></div>

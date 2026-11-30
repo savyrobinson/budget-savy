@@ -9,6 +9,9 @@ import SettingsTab from "./SettingsTab";
 import CategorySetup from "./CategorySetup";
 import TxSheet from "./TxSheet";
 import AddSheet from "./AddSheet";
+import LockScreen from "./LockScreen";
+import { registerWorker } from "@/lib/pushClient";
+import { lockSettings } from "@/lib/lock";
 
 const TABS = [
   ["budget", "Budget"],
@@ -37,6 +40,36 @@ export default function AppShell({ session, plaidEnv }) {
   const [toast, setToast] = useState("");
   const [openTx, setOpenTx] = useState(null);   // id of the purchase being reviewed
   const [addOpen, setAddOpen] = useState(null); // null = closed, {} = new, {edit: tx} = editing
+  const [locked, setLocked] = useState(() => !!lockSettings());
+  const [goTo, setGoTo] = useState(null);         // {tx, tab} from a tapped notification
+
+  // Notifications: get the background helper running, and open the purchase a
+  // tapped notification points to.
+  useEffect(() => {
+    registerWorker();
+    const read = (href) => {
+      const u = new URL(href, window.location.origin);
+      const t = u.searchParams.get("tx"), tb = u.searchParams.get("tab");
+      if (t || tb) setGoTo({ tx: t, tab: tb || (t ? "activity" : null) });
+    };
+    read(window.location.href);
+    if (window.location.search) window.history.replaceState(null, "", "/");
+    const onMsg = (e) => { if (e.data?.type === "open") read(e.data.url); };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, []);
+
+  // Face ID lock: lock again when you come back after the chosen number of minutes.
+  useEffect(() => {
+    let hiddenAt = null;
+    const onVis = () => {
+      const s = lockSettings();
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (s && hiddenAt && Date.now() - hiddenAt >= (s.after ?? 1) * 60e3) setLocked(true);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   const api = useCallback(async (path, body) => {
     const r = await fetch(path, {
@@ -68,6 +101,13 @@ export default function AppShell({ session, plaidEnv }) {
 
   const flash = useCallback((m) => { setToast(m); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(""), 2200); }, []);
 
+  useEffect(() => {
+    if (!goTo || cats === null) return;
+    if (goTo.tab) setTab(goTo.tab);
+    if (goTo.tx) { if (tx.some((t) => t.id === goTo.tx)) setOpenTx(goTo.tx); else load().then(() => setOpenTx(goTo.tx)); }
+    setGoTo(null);
+  }, [goTo, cats, tx, load]);
+
   const reviewCount = useMemo(() => (cats ? tx.filter((t) => needsReview(t, cats)).length : 0), [tx, cats]);
 
   // Save changes to one transaction, update the screen right away.
@@ -77,6 +117,7 @@ export default function AppShell({ session, plaidEnv }) {
     if (error) { setError(error.message); load(); }
   }, [load]);
 
+  if (locked) return <LockScreen onUnlock={() => setLocked(false)} />;
   if (cats === null) return <main className="wrap"><p className="muted">Loading…</p></main>;
   if (!cats.length) return <CategorySetup userId={session.user.id} onDone={load} error={error} />;
 
