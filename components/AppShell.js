@@ -12,6 +12,7 @@ import AddSheet from "./AddSheet";
 import LockScreen from "./LockScreen";
 import { registerWorker } from "@/lib/pushClient";
 import { lockSettings } from "@/lib/lock";
+import { isFundBill, fundRole, addMonths, PERIOD } from "@/lib/bills";
 
 const TABS = [
   ["budget", "Budget"],
@@ -96,6 +97,10 @@ export default function AppShell({ session, plaidEnv }) {
 
   // Load, then quietly pull anything new from the bank each time the app opens.
   useEffect(() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      supabase.from("user_settings").upsert({ user_id: session.user.id, timezone: tz }, { onConflict: "user_id" }).then(() => {});
+    } catch (_) {}
     load().then(() => api("/api/plaid/sync").then((r) => { if (r.added || r.modified || r.removed) load(); }).catch(() => {}));
   }, [load, api]);
 
@@ -112,10 +117,20 @@ export default function AppShell({ session, plaidEnv }) {
 
   // Save changes to one transaction, update the screen right away.
   const saveTx = useCallback(async (id, patch) => {
+    const before = tx.find((t) => t.id === id);
     setTx((list) => list.map((t) => (t.id === id ? { ...t, ...patch } : t)));
     const { error } = await supabase.from("transactions").update(patch).eq("id", id);
-    if (error) { setError(error.message); load(); }
-  }, [load]);
+    if (error) { setError(error.message); load(); return; }
+    // Paid a yearly / 6-month bill? Move its due date to the next one.
+    const t = { ...before, ...patch };
+    const c = cats?.find((x) => x.id === t.category);
+    const alreadyCounted = before?.reviewed && before.category === t.category && fundRole(before) === "bill_paid";
+    if (isFundBill(c) && fundRole(t) === "bill_paid" && !alreadyCounted && c.due_date && c.due_date <= addMonths(t.date, 2)) {
+      const next = addMonths(c.due_date, PERIOD[c.freq]);
+      setCats((l) => l.map((x) => (x.id === c.id ? { ...x, due_date: next } : x)));
+      await supabase.from("categories").update({ due_date: next }).eq("id", c.id);
+    }
+  }, [load, tx, cats]);
 
   if (locked) return <LockScreen onUnlock={() => setLocked(false)} />;
   if (cats === null) return <main className="wrap"><p className="muted">Loading…</p></main>;

@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { GROUPS, TYPES, r2 } from "@/lib/budget";
+import { GROUPS, TYPES, r2, monthSummary, thisMonth } from "@/lib/budget";
+import { isFundBill } from "@/lib/bills";
 import { money } from "@/lib/format";
 import { NotificationSettings, LockSetting } from "./AlertSettings";
+import BillSettings from "./BillSettings";
 
-export default function SettingsTab({ cats, setCats, load, session, flash, setError, api }) {
+export default function SettingsTab({ cats, setCats, load, session, flash, setError, api, tx }) {
   const [open, setOpen] = useState(null);
   const [del, setDel] = useState(null);
 
@@ -29,7 +31,10 @@ export default function SettingsTab({ cats, setCats, load, session, flash, setEr
     setDel(null); setOpen(null); load(); flash(`${c.name} deleted`);
   }
 
-  const total = (g) => r2(cats.filter((c) => c.grp === g).reduce((s, c) => s + Number(c.budget || 0), 0));
+  // This month's amounts (yearly bills count as their monthly set-aside)
+  const S = monthSummary(tx, cats, thisMonth());
+  const monthly = Object.fromEntries(Object.values(S.groups).flat().map((c) => [c.id, c.budget]));
+  const total = (g) => r2(S.groups[g].reduce((s, c) => s + Number(c.budget || 0), 0));
   const leftover = r2(total("income") - total("bills") - total("everyday"));
 
   return (
@@ -53,16 +58,16 @@ export default function SettingsTab({ cats, setCats, load, session, flash, setEr
               <div key={c.id}>
                 <button type="button" className="row" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
                   <div className="name">{c.name}</div>
-                  <div className="amt">{money(Number(c.budget))}</div>
-                  <div className="sub">{TYPES.find(([k]) => k === c.type)?.[1]}{c.note_required ? " · note required" : ""}</div>
+                  <div className="amt">{money(monthly[c.id] ?? Number(c.budget))}{isFundBill(c) ? <small className="muted">/mo</small> : ""}</div>
+                  <div className="sub">{isFundBill(c) ? `Set aside toward ${money(Number(c.bill_amount || 0), 0)} ${c.freq === "yearly" ? "yearly" : "6-month"} bill` : TYPES.find(([k]) => k === c.type)?.[1]}{c.note_required ? " · note required" : ""}</div>
                 </button>
                 {open === c.id && (
                   <div className="catedit">
                     <div className="field"><label>Name</label>
                       <input type="text" maxLength={30} defaultValue={c.name} onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && update(c, { name: e.target.value.trim() })} /></div>
-                    <div className="field"><label>Monthly amount</label>
+                    {!isFundBill(c) && <div className="field"><label>Monthly amount</label>
                       <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" min="0" step="0.01" defaultValue={c.budget}
-                        onBlur={(e) => Number(e.target.value) !== Number(c.budget) && update(c, { budget: Number(e.target.value) || 0 })} /></div></div>
+                        onBlur={(e) => Number(e.target.value) !== Number(c.budget) && update(c, { budget: Number(e.target.value) || 0 })} /></div></div>}
                     <div className="field"><label>Section</label>
                       <select value={c.grp} onChange={(e) => update(c, { grp: e.target.value })}>
                         {GROUPS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
@@ -72,6 +77,7 @@ export default function SettingsTab({ cats, setCats, load, session, flash, setEr
                         {TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </select>
                       <span className="sm muted">Used to guess the category for new purchases.</span></div>
+                    {c.grp === "bills" && <BillSettings c={c} update={update} />}
                     <label className="checkrow"><input type="checkbox" checked={c.note_required} onChange={(e) => update(c, { note_required: e.target.checked })} /> Require a note</label>
                     <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => remove(c)}>
                       {del === c.id ? "Tap again to delete. Its purchases will need a new category." : "Delete category"}

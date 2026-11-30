@@ -6,6 +6,7 @@ import { admin } from "@/lib/supabaseAdmin";
 import { syncItem } from "@/lib/sync";
 import { sendToUser, getSettings } from "@/lib/push";
 import { needsReview } from "@/lib/budget";
+import { sendBillReminders } from "@/lib/billReminders";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,9 +23,12 @@ export async function GET(req) {
     users.add(item.user_id);
     try { await syncItem(item); } catch (err) { console.error("Daily sync failed", item.item_id, err?.message); }
   }
-  let reminders = 0;
+  const { data: others } = await db.from("user_settings").select("user_id");
+  (others || []).forEach((r) => users.add(r.user_id));
+  let reminders = 0, bills = 0;
   for (const userId of users) {
     const s = await getSettings(userId);
+    try { bills += await sendBillReminders(userId, s); } catch (err) { console.error("Bill reminders failed", err?.message); }
     if (!s.review_reminder) continue;
     if (s.last_reminder_at && Date.now() - new Date(s.last_reminder_at).getTime() < 20 * 3600e3) continue;
     const since = new Date(); since.setDate(1);
@@ -37,5 +41,5 @@ export async function GET(req) {
     reminders += await sendToUser(userId, { title: `${n} purchase${n === 1 ? "" : "s"} waiting for review`, body: "Tap to catch up. It only takes a minute.", url: "/?tab=activity", tag: "review-reminder" });
     await db.from("user_settings").upsert({ user_id: userId, last_reminder_at: new Date().toISOString() }, { onConflict: "user_id" });
   }
-  return Response.json({ synced: items?.length || 0, reminders });
+  return Response.json({ synced: items?.length || 0, reminders, bills });
 }

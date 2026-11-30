@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { needsReview, effectiveCategory, suggestCategory, TRANSFER, todayStr } from "@/lib/budget";
 import { money, dayLabel } from "@/lib/format";
+import { isFundBill, fundRole } from "@/lib/bills";
 
 export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAdd, flash }) {
   const [q, setQ] = useState("");
@@ -48,7 +49,9 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
         <div className={`amt ${plus && !xfer ? "in" : ""} ${xfer ? "muted" : ""}`}>{plus && !xfer ? "+" : ""}{money(Math.abs(t.amount))}</div>
         <div className="sub">
           {t.pending && <span className="tag">Pending</span>}
-          {xfer ? <span className="tag">Transfer, not spending</span> : c ? <span className="tag">{label(c)}</span> : <span className="tag need">Needs category</span>}
+          {xfer ? <span className="tag">Transfer, not spending</span>
+            : c ? <span className="tag">{isFundBill(cats.find((x) => x.id === c)) ? (fundRole(t) === "set_aside" ? `Set aside: ${label(c)}` : `${label(c)} · paid from fund`) : label(c)}</span>
+            : <span className="tag need">Needs category</span>}
           {plus && !xfer && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}
           {t.note && <span className="note">“{t.note}”</span>}
         </div>

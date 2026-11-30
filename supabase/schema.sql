@@ -136,3 +136,20 @@ create policy "own settings" on public.user_settings for all to authenticated
 revoke all on public.push_subscriptions, public.app_settings from anon, authenticated;
 grant select, insert, update on public.user_settings to authenticated;
 grant all on public.push_subscriptions, public.app_settings, public.user_settings to service_role;
+
+-- Bills (also in updates/004-bills.sql)
+alter table public.categories add column if not exists freq         text    not null default 'monthly';  -- monthly | 6mo | yearly
+alter table public.categories add column if not exists due_day      integer;                            -- monthly bills: day of month it's due. Yearly bills: day you set money aside.
+alter table public.categories add column if not exists autopay      boolean not null default false;
+alter table public.categories add column if not exists remind       boolean not null default true;
+alter table public.categories add column if not exists remind_days  integer not null default 3;
+alter table public.categories add column if not exists bill_amount  numeric;                            -- yearly / 6-month bills: the full bill
+alter table public.categories add column if not exists due_date     date;                               -- yearly / 6-month bills: next due date
+alter table public.categories add column if not exists fund_start   numeric not null default 0;         -- money already saved before using the app
+
+-- For yearly / 6-month bills: is this money set aside, or the bill itself?
+alter table public.transactions add column if not exists fund_role text;  -- set_aside | bill_paid
+
+-- Reminder bookkeeping and your time zone (so reminders go out on the right day).
+alter table public.user_settings add column if not exists bill_reminders jsonb not null default '{}'::jsonb;
+alter table public.user_settings add column if not exists timezone text;

@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { GROUPS, TRANSFER, effectiveCategory } from "@/lib/budget";
 import { money, dayLabel } from "@/lib/format";
+import { isFundBill, fundRole } from "@/lib/bills";
 
 // The purchase screen: pick a category, add a note, approve.
 export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError }) {
   const [sel, setSel] = useState(() => effectiveCategory(t, cats));
   const [note, setNote] = useState(t.note || "");
   const [delArmed, setDelArmed] = useState(false);
+  const [role, setRole] = useState(() => fundRole(t));
 
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose();
@@ -23,7 +25,7 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
 
   async function save() {
-    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true });
+    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true, fund_role: isFundBill(cat) ? role : null });
     flash(sel === TRANSFER ? "Saved as a transfer" : `Saved to ${cat?.name}`);
     onClose();
   }
@@ -61,6 +63,19 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
           <div className="chiphdr">Not spending</div>
           {chip(TRANSFER, "Transfer between my accounts")}
         </div>
+
+        {isFundBill(cat) && (
+          <div className="field">
+            <div className="fieldlbl">{cat.name} is a {cat.freq === "yearly" ? "yearly" : "6-month"} bill. This is…</div>
+            <div className="chips">
+              <button type="button" className="chip" aria-pressed={role === "set_aside"} onClick={() => setRole("set_aside")}>Money I set aside for it</button>
+              <button type="button" className="chip" aria-pressed={role === "bill_paid"} onClick={() => setRole("bill_paid")}>The bill itself</button>
+            </div>
+            <span className="sm muted">{role === "set_aside"
+              ? "Goes into the savings fund and counts as this month's set-aside."
+              : "Paid from the savings fund, so it won't count against this month (except any part the fund can't cover)."}</span>
+          </div>
+        )}
 
         <label className="fieldlbl" htmlFor="note">What was this for?</label>
         <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Groceries for the week, birthday gift for Mom" />

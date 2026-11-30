@@ -1,7 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { monthSummary, thisMonth, shiftMonth, monthLabel, r2 } from "@/lib/budget";
+import { monthSummary, thisMonth, shiftMonth, monthLabel, r2, todayStr } from "@/lib/budget";
 import { money, shortDate } from "@/lib/format";
+import { isFundBill, billsCalendar, dueDateIn } from "@/lib/bills";
+import BillsCalendar from "./BillsCalendar";
 
 export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx }) {
   const [month, setMonth] = useState(thisMonth());
@@ -73,19 +75,37 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
         ))}
       </section>
 
+      {isNow && <BillsCalendar items={billsCalendar(S.groups.bills, month)} month={month} />}
+
       <section className="card">
         <div className="top"><h2>Bills</h2><span className="sm muted">{S.bills.paidCount} of {S.bills.count} paid</span></div>
         {S.groups.bills.map((c) => {
           const paid = S.billsPaid(c);
+          const fund = isFundBill(c) ? c.fund : null;
+          const due = fund ? null : dueDateIn(month, c.due_day);
+          const late = !paid && due && isNow && due < todayStr();
           return (
             <div key={c.id}>
               <button type="button" className="row" onClick={() => toggle(c.id)} aria-expanded={open === c.id}>
                 <div className="name">{c.name}</div>
                 <div className="amt">{money(c.budget)}</div>
                 <div className="sub">
-                  {c.budget === 0 && c.spent === 0 ? <span className="tag">Nothing budgeted</span>
-                    : <span className={`tag ${paid ? "good" : c.spent > 0 ? "" : "need"}`}>{paid ? "Paid" : c.spent > 0 ? `${money(c.spent)} paid so far` : "Not paid yet"}</span>}
-                  {paid && c.spent > c.budget * 1.05 ? ` ${money(c.spent)} this month` : ""}
+                  {fund ? (
+                    <>
+                      <span className={`tag ${paid ? "good" : fund.setAside > 0 ? "" : "need"}`}>
+                        {paid ? "Set aside" : fund.setAside > 0 ? `${money(fund.setAside)} of ${money(c.budget)} set aside` : "Not set aside yet"}
+                      </span>
+                      {" "}Set aside toward the {money(fund.amount, 0)} bill{fund.due ? ` due ${shortDate(fund.due)}` : ""}
+                    </>
+                  ) : c.budget === 0 && c.spent === 0 ? <span className="tag">Nothing budgeted</span> : (
+                    <>
+                      <span className={`tag ${paid ? "good" : late ? "need" : c.spent > 0 ? "" : "need"}`}>
+                        {paid ? "Paid" : c.spent > 0 ? `${money(c.spent)} paid so far` : late ? "Past due date" : "Not paid yet"}
+                      </span>
+                      {due && !paid ? ` Due ${shortDate(due)}` : ""}{c.autopay ? " · Autopay" : ""}
+                      {paid && c.spent > c.budget * 1.05 ? ` · ${money(c.spent)} this month` : ""}
+                    </>
+                  )}
                 </div>
               </button>
               {open === c.id && txList(c.tx)}
@@ -93,6 +113,28 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
           );
         })}
       </section>
+
+      {S.groups.bills.some(isFundBill) && (
+        <section className="card">
+          <h2>Bill savings funds</h2>
+          {S.groups.bills.filter(isFundBill).map((c) => {
+            const f = c.fund;
+            const pct = f.amount ? Math.min(1, f.saved / f.amount) : 0;
+            return (
+              <div className="fund" key={c.id}>
+                <div className="top"><b>{c.name}</b><span className="num">{money(f.saved)} <small className="muted">of {money(f.amount, 0)}</small></span></div>
+                <span className="bar sm" aria-hidden="true" style={{ display: "block" }}><i style={{ width: `${pct * 100}%` }} /></span>
+                <span className="sm muted">
+                  {f.ready ? `Ready for the bill${f.due ? ` due ${shortDate(f.due)}` : ""}.`
+                    : `${money(c.budget)}/mo to be ready by ${f.due ? shortDate(f.due) : "the due date"} (${f.monthsLeft} month${f.monthsLeft === 1 ? "" : "s"} left).`}
+                  {f.shortfall > 0 ? ` The fund was ${money(f.shortfall)} short, so that part counts this month.` : ""}
+                </span>
+              </div>
+            );
+          })}
+          <span className="sm muted">To set money aside, move it to savings, then open that transfer in Activity and pick the bill.</span>
+        </section>
+      )}
 
       <section className="card">
         <div className="top"><h2>Everyday spending</h2><span className="sm muted">{money(E.spent)} of {money(E.budget)}</span></div>

@@ -123,3 +123,17 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 .toggle small{display:block;color:var(--muted);font-size:13px}
 label.toggle{text-transform:none;letter-spacing:0;color:var(--fg);font-weight:500;font-size:15px}
 label.toggle small{font-weight:400;text-transform:none;letter-spacing:0}
+
+/* ---------- Batch 3: bills ---------- */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calh{font-size:11px;color:var(--muted);font-weight:600}
+.cald{position:relative;font-size:13px;padding:6px 0 11px;border-radius:8px;font-variant-numeric:tabular-nums}
+.cald.today{background:var(--ink);color:var(--bg);font-weight:700}
+.cald i{position:absolute;left:50%;bottom:3px;width:6px;height:6px;border-radius:50%;transform:translateX(-50%)}
+.cald i.due{background:var(--warn)} .cald i.done{background:var(--good)}
+.fund{display:grid;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.card>h2+.fund{border-top:0}
+.fund .top{align-items:baseline}
+.num{font-variant-numeric:tabular-nums}
+.billset{display:grid;gap:12px;padding:10px 12px;border-radius:12px;background:var(--sunk)}
+input[type=date],input[type=number]{width:100%}
