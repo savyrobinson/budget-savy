@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { payoff, payoffDate, loanBalance, goalSaved } from "@/lib/goals";
+import { payoff, payoffDate, loanBalance, loanExtras, goalSaved } from "@/lib/goals";
+import { shortDate } from "@/lib/format";
 import { thisMonth, todayStr, r2 } from "@/lib/budget";
 import { money } from "@/lib/format";
 
@@ -22,7 +23,7 @@ export default function GoalsTab({ goals, setGoals, accounts, tx, moves, session
         <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
       </section>
 
-      {loans.map((g) => <LoanGoal key={g.id} g={g} accounts={accounts} tx={tx} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
+      {loans.map((g) => <LoanGoal key={g.id} g={g} accounts={accounts} tx={tx} moves={moves} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>
 
       {form && <GoalForm g={form} accounts={accounts} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
@@ -63,9 +64,10 @@ function SavingsGoal({ g, saved, session, load, flash, setError, onEdit }) {
 
 const PRESETS = [0, 25, 50, 100, 200];
 
-function LoanGoal({ g, accounts, tx, setGoals, setError, onEdit }) {
+function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit }) {
   const [extra, setExtra] = useState(Number(g.extra) || 0);
-  const balance = loanBalance(g, accounts, tx);
+  const balance = loanBalance(g, accounts, tx, moves);
+  const extras = loanExtras(g, tx, moves);
   const base = payoff(balance, g.apr, g.payment, 0);
   const plan = payoff(balance, g.apr, g.payment, extra);
   const missing = !g.apr || !g.payment;
@@ -86,6 +88,19 @@ function LoanGoal({ g, accounts, tx, setGoals, setError, onEdit }) {
         {g.apr ? <div><span>Interest rate</span><b>{Number(g.apr)}%</b></div> : null}
         {g.payment ? <div><span>Monthly payment</span><b>{money(g.payment)}</b></div> : null}
       </div>
+      {extras.length > 0 && (
+        <div className="field">
+          <label>Extra payments</label>
+          {extras.slice(0, 5).map((x, i) => (
+            <div className="sumrows" key={i} style={{ marginTop: 0 }}>
+              <div><span>{shortDate(x.date)} · {x.what}{g.account_id ? "" : x.counted ? "" : " (already in the balance you entered)"}</span><b>{money(x.amount)}</b></div>
+            </div>
+          ))}
+          <span className="sm muted">{g.account_id
+            ? "The balance comes from your linked loan account, so it drops when the lender posts the payment."
+            : "Extra payments made after you entered the balance come off it here. Payments before that date are already in the balance you typed."}</span>
+        </div>
+      )}
       {missing ? <span className="sm muted">Add the interest rate and monthly payment (tap Edit) to see your payoff plan.</span> : (
         <>
           <div className="field"><label>Extra each month</label>
