@@ -1,0 +1,179 @@
+"use client";
+import { useState } from "react";
+import { supabase } from "@/lib/supabaseBrowser";
+import { payoff, payoffDate, loanBalance, goalSaved } from "@/lib/goals";
+import { thisMonth, todayStr, r2 } from "@/lib/budget";
+import { money } from "@/lib/format";
+
+export default function GoalsTab({ goals, setGoals, accounts, tx, moves, session, load, flash, setError }) {
+  const [form, setForm] = useState(null); // null | {kind} | goal being edited
+  const loans = goals.filter((g) => g.kind === "loan");
+  const saves = goals.filter((g) => g.kind === "savings");
+  const totalSaved = r2(saves.reduce((s, g) => s + goalSaved(g, moves, tx), 0));
+
+  return (
+    <>
+      <h1>Goals</h1>
+
+      <section className="card">
+        <div className="top"><h2>Savings goals</h2>{saves.length > 0 && <span className="sm muted">{money(totalSaved)} saved</span>}</div>
+        {!saves.length && <span className="sm muted">Split your savings into goals, like an emergency fund or a trip, and track each one.</span>}
+        {saves.map((g) => <SavingsGoal key={g.id} g={g} saved={goalSaved(g, moves, tx)} session={session} load={load} flash={flash} setError={setError} onEdit={() => setForm(g)} />)}
+        <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
+      </section>
+
+      {loans.map((g) => <LoanGoal key={g.id} g={g} accounts={accounts} tx={tx} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
+      <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>
+
+      {form && <GoalForm g={form} accounts={accounts} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
+    </>
+  );
+}
+
+function SavingsGoal({ g, saved, session, load, flash, setError, onEdit }) {
+  const [adding, setAdding] = useState(false);
+  const [amt, setAmt] = useState("");
+  const pct = g.target ? Math.min(1, saved / g.target) : 0;
+  async function add() {
+    const a = Math.round(parseFloat(amt) * 100) / 100;
+    if (!(a > 0)) return;
+    const { error } = await supabase.from("money_moves").insert({ user_id: session.user.id, month: thisMonth(), amount: a, kind: "goal", goal_id: g.id, status: "done" });
+    if (error) return setError(error.message);
+    setAdding(false); setAmt(""); await load(); flash(`Added ${money(a)} to ${g.name}`);
+  }
+  return (
+    <div className="fund">
+      <div className="top"><b>{g.name}</b><span className="num">{money(saved)}{g.target ? <small className="muted"> of {money(g.target, 0)}</small> : null}</span></div>
+      {g.target > 0 && <span className="bar sm" aria-hidden="true" style={{ display: "block" }}><i style={{ width: `${pct * 100}%` }} /></span>}
+      <span className="sm muted">{g.target ? (saved >= g.target ? "Goal reached!" : `${money(g.target - saved)} to go.`) : "No target set."}</span>
+      {adding ? (
+        <div className="btns">
+          <div className="moneyin" style={{ flex: 1 }}><span>$</span><input type="number" inputMode="decimal" min="0" step="0.01" value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus aria-label="Amount added" /></div>
+          <button className="mini go" type="button" onClick={add}>Add</button><button className="mini" type="button" onClick={() => setAdding(false)}>Cancel</button>
+        </div>
+      ) : (
+        <div className="btns">
+          <button className="linkbtn" type="button" onClick={() => setAdding(true)}>I added money</button>
+          <button className="linkbtn" type="button" onClick={onEdit}>Edit</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PRESETS = [0, 25, 50, 100, 200];
+
+function LoanGoal({ g, accounts, tx, setGoals, setError, onEdit }) {
+  const [extra, setExtra] = useState(Number(g.extra) || 0);
+  const balance = loanBalance(g, accounts, tx);
+  const base = payoff(balance, g.apr, g.payment, 0);
+  const plan = payoff(balance, g.apr, g.payment, extra);
+  const missing = !g.apr || !g.payment;
+
+  async function saveExtra(v) {
+    const x = Math.max(0, Math.round(v * 100) / 100);
+    setExtra(x);
+    setGoals((l) => l.map((y) => (y.id === g.id ? { ...y, extra: x } : y)));
+    const { error } = await supabase.from("goals").update({ extra: x }).eq("id", g.id);
+    if (error) setError(error.message);
+  }
+
+  return (
+    <section className="card">
+      <div className="top"><h2>Pay off {g.name}</h2><button className="linkbtn" type="button" onClick={onEdit}>Edit</button></div>
+      <div className="sumrows">
+        <div><span>Balance{g.account_id ? "" : " (you entered)"}</span><b>{money(balance)}</b></div>
+        {g.apr ? <div><span>Interest rate</span><b>{Number(g.apr)}%</b></div> : null}
+        {g.payment ? <div><span>Monthly payment</span><b>{money(g.payment)}</b></div> : null}
+      </div>
+      {missing ? <span className="sm muted">Add the interest rate and monthly payment (tap Edit) to see your payoff plan.</span> : (
+        <>
+          <div className="field"><label>Extra each month</label>
+            <div className="chips">{PRESETS.map((p) => <button key={p} type="button" className="chip" aria-pressed={extra === p} onClick={() => saveExtra(p)}>{p ? `+$${p}` : "None"}</button>)}</div>
+            <input type="range" min="0" max="500" step="5" value={Math.min(extra, 500)} onChange={(e) => setExtra(Number(e.target.value))} onMouseUp={(e) => saveExtra(Number(e.target.value))} onTouchEnd={(e) => saveExtra(Number(e.target.value))} aria-label="Extra payment slider" />
+            <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" min="0" step="0.01" value={extra || ""} placeholder="Exact amount"
+              onChange={(e) => setExtra(Number(e.target.value) || 0)} onBlur={(e) => saveExtra(Number(e.target.value) || 0)} aria-label="Exact extra amount" /></div>
+          </div>
+          {!isFinite(base.months) ? <span className="err">The monthly payment doesn&apos;t cover the interest. Check the numbers.</span> : (
+            <div className="payoff">
+              <div><span className="sm muted">Paid off</span><b>{payoffDate(plan.months)}</b></div>
+              <div><span className="sm muted">Sooner by</span><b>{extra ? `${base.months - plan.months} month${base.months - plan.months === 1 ? "" : "s"}` : "—"}</b></div>
+              <div><span className="sm muted">Interest saved</span><b>{extra ? money(base.interest - plan.interest, 0) : "—"}</b></div>
+            </div>
+          )}
+          <span className="sm muted">{extra ? `Without extra: ${payoffDate(base.months)}, ${money(base.interest, 0)} interest. ` : ""}Extra payments you make (or leftovers you send here) show up when your bank shows the transfer.</span>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GoalForm({ g, accounts, session, onClose, load, flash, setError }) {
+  const isLoan = g.kind === "loan";
+  const [f, setF] = useState({
+    name: g.name || "", target: g.target ?? "", saved_start: g.saved_start || "",
+    account_id: g.account_id || "", balance: g.balance ?? "", apr: g.apr ?? "", payment: g.payment ?? "",
+  });
+  const [del, setDel] = useState(false);
+  const loanAccts = accounts.filter((a) => a.type === "loan");
+  const n = (v) => (v === "" || v == null ? null : Number(v));
+
+  async function save() {
+    if (!f.name.trim()) return setError("Give it a name");
+    const row = isLoan
+      ? { name: f.name.trim(), account_id: f.account_id || null, balance: n(f.balance), balance_date: f.account_id ? null : todayStr(), apr: n(f.apr), payment: n(f.payment) }
+      : { name: f.name.trim(), target: n(f.target), saved_start: n(f.saved_start) || 0 };
+    const { error } = g.id
+      ? await supabase.from("goals").update(row).eq("id", g.id)
+      : await supabase.from("goals").insert({ ...row, kind: g.kind, user_id: session.user.id });
+    if (error) return setError(error.message);
+    await load(); onClose(); flash(g.id ? "Saved" : `${f.name.trim()} added`);
+  }
+  async function remove() {
+    if (!del) return setDel(true);
+    const { error } = await supabase.from("goals").delete().eq("id", g.id);
+    if (error) return setError(error.message);
+    await load(); onClose(); flash("Deleted");
+  }
+  const field = (k, label, props = {}) => (
+    <div className="field"><label htmlFor={`g_${k}`}>{label}</label>
+      {props.money ? <div className="moneyin"><span>$</span><input id={`g_${k}`} type="number" inputMode="decimal" min="0" step="0.01" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={props.placeholder} /></div>
+        : <input id={`g_${k}`} type={props.type || "text"} inputMode={props.type === "number" ? "decimal" : undefined} step="0.01" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={props.placeholder} />}
+      {props.hint && <span className="sm muted">{props.hint}</span>}</div>
+  );
+
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <section className="sheet" role="dialog" aria-modal="true" aria-label="Goal">
+        <div className="grab" />
+        <h2 style={{ fontSize: 22 }}>{g.id ? "Edit" : "Add"} {isLoan ? "loan" : "savings goal"}</h2>
+        {field("name", "Name", { placeholder: isLoan ? "e.g. Car loan" : "e.g. Emergency fund" })}
+        {isLoan ? (
+          <>
+            {loanAccts.length > 0 && (
+              <div className="field"><label htmlFor="g_acct">Linked loan account</label>
+                <select id="g_acct" value={f.account_id} onChange={(e) => setF({ ...f, account_id: e.target.value })}>
+                  <option value="">Not linked: I&apos;ll type the balance</option>
+                  {loanAccts.map((a) => <option key={a.id} value={a.id}>{a.nickname || a.name} ••{a.mask}</option>)}
+                </select></div>
+            )}
+            {!f.account_id && field("balance", "Current balance", { money: true, hint: "From your latest loan statement. Update it now and then." })}
+            {field("apr", "Interest rate (APR %)", { type: "number", placeholder: "e.g. 7.4" })}
+            {field("payment", "Monthly payment", { money: true })}
+          </>
+        ) : (
+          <>
+            {field("target", "Goal amount", { money: true, hint: "Leave blank for no target." })}
+            {field("saved_start", "Already saved", { money: true })}
+          </>
+        )}
+        {g.id && <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={remove}>{del ? "Tap again to delete" : "Delete"}</button>}
+        <div className="actions">
+          <button className="btn" type="button" onClick={onClose}>Cancel</button>
+          <button className="btn primary" type="button" onClick={save}>Save</button>
+        </div>
+      </section>
+    </>
+  );
+}

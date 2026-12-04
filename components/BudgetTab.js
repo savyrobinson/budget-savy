@@ -4,11 +4,23 @@ import { monthSummary, thisMonth, shiftMonth, monthLabel, r2, todayStr } from "@
 import { money, shortDate } from "@/lib/format";
 import { isFundBill, billsCalendar, dueDateIn } from "@/lib/bills";
 import BillsCalendar from "./BillsCalendar";
+import LeftoversSheet from "./LeftoversSheet";
+import MovesCard from "./MovesCard";
+import { rolloversFor } from "@/lib/goals";
 
-export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx }) {
+export default function BudgetTab(props) {
+  const { cats, tx, reviewCount, goActivity, openTx, moves, goals } = props;
   const [month, setMonth] = useState(thisMonth());
   const [open, setOpen] = useState(null);
-  const S = useMemo(() => monthSummary(tx, cats, month), [tx, cats, month]);
+  const [leftovers, setLeftovers] = useState(false);
+  const S = useMemo(() => monthSummary(tx, cats, month, rolloversFor(moves, month)), [tx, cats, month, moves]);
+  // Last month's leftovers: ask once at the start of the month until decided.
+  const prev = shiftMonth(thisMonth(), -1);
+  const prevLeft = useMemo(() => {
+    const P = monthSummary(tx, cats, prev, rolloversFor(moves, prev));
+    return r2([...P.groups.bills, ...P.groups.everyday].filter((c) => !isFundBill(c) && c.left > 0.005).reduce((a, c) => a + c.left, 0));
+  }, [tx, cats, moves, prev]);
+  const decided = moves.some((m) => m.month === prev && (m.kind !== "goal" || m.detail));
   const isNow = month === thisMonth();
   const E = S.everyday;
   const paceTxt = !isNow ? null
@@ -54,6 +66,13 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
           <div><span>Bills paid</span><b>{S.bills.paidCount} of {S.bills.count} <small>· {money(S.bills.spent, 0)} of {money(S.bills.total, 0)}</small></b></div>
         </div>
       </div>
+
+      {isNow && !decided && prevLeft > 0 && (
+        <button type="button" className="alert" onClick={() => setLeftovers(true)}>
+          <b>{monthLabel(prev).split(" ")[0]} leftovers: {money(prevLeft)}</b><span>Roll it over, save it, or put it toward a loan →</span>
+        </button>
+      )}
+      {isNow && <MovesCard {...props} />}
 
       {isNow && reviewCount > 0 && (
         <button type="button" className="alert" onClick={goActivity}>
@@ -151,7 +170,7 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
                 <div className={`amt ${over ? "neg" : ""}`}>{over ? `${money(-c.left)} over` : `${money(c.left)} left`}</div>
                 <div className="sub catbar">
                   <span className="bar sm" aria-hidden="true"><i style={{ width: `${Math.min(100, pct * 100)}%` }} className={over ? "bad" : ahead ? "warn" : ""} />{isNow && <b style={{ left: `${S.elapsed * 100}%` }} />}</span>
-                  <span>{money(c.spent)} of {money(c.budget, 0)}</span>
+                  <span>{money(c.spent)} of {money(c.budget, 0)}{c.rollover ? ` · +${money(c.rollover, 0)} rolled over` : ""}</span>
                 </div>
               </button>
               {open === c.id && txList(c.tx)}
@@ -169,6 +188,11 @@ export default function BudgetTab({ cats, tx, reviewCount, goActivity, openTx })
           </div>
         )}
       </section>
+
+      {isNow && decided && (
+        <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => setLeftovers(true)}>Change {monthLabel(prev).split(" ")[0]} leftovers</button>
+      )}
+      {leftovers && <LeftoversSheet {...props} month={prev} onClose={() => setLeftovers(false)} />}
     </>
   );
 }

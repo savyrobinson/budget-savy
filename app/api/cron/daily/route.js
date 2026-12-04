@@ -7,6 +7,7 @@ import { syncItem } from "@/lib/sync";
 import { sendToUser, getSettings } from "@/lib/push";
 import { needsReview } from "@/lib/budget";
 import { sendBillReminders } from "@/lib/billReminders";
+import { sendMoveReminders } from "@/lib/moveReminders";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,6 +30,7 @@ export async function GET(req) {
   for (const userId of users) {
     const s = await getSettings(userId);
     try { bills += await sendBillReminders(userId, s); } catch (err) { console.error("Bill reminders failed", err?.message); }
+    try { await sendMoveReminders(userId, s); } catch (err) { console.error("Move reminders failed", err?.message); }
     if (!s.review_reminder) continue;
     if (s.last_reminder_at && Date.now() - new Date(s.last_reminder_at).getTime() < 20 * 3600e3) continue;
     const since = new Date(); since.setDate(1);

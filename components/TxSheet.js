@@ -7,11 +7,12 @@ import { isFundBill, fundRole, hasParts, partOf } from "@/lib/bills";
 import { supabase as sb } from "@/lib/supabaseBrowser";
 
 // The purchase screen: pick a category, add a note, approve.
-export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats }) {
+export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [] }) {
   const [sel, setSel] = useState(() => effectiveCategory(t, cats));
   const [note, setNote] = useState(t.note || "");
   const [delArmed, setDelArmed] = useState(false);
   const [role, setRole] = useState(() => fundRole(t));
+  const [goalId, setGoalId] = useState(t.goal_id || "");
   const [part, setPart] = useState(() => partOf(t, cats.find((c) => c.id === effectiveCategory(t, cats))));
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
 
   async function save() {
     const partId = hasParts(cat) ? part || partOf(t, cat) : null;
-    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true, fund_role: isFundBill(cat) ? role : null, bill_part: partId });
+    await saveTx(t.id, { category: sel, note: note.trim() || null, reviewed: true, fund_role: isFundBill(cat) ? role : null, bill_part: partId, goal_id: sel === TRANSFER && goalId ? goalId : null });
     // Learn the company name for a part the first time you pick it.
     const p = partId && cat.parts.find((x) => x.id === partId);
     if (p && !p.match && (t.merchant || t.description)) {
@@ -73,6 +74,16 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
           <div className="chiphdr">Not spending</div>
           {chip(TRANSFER, "Transfer between my accounts")}
         </div>
+
+        {sel === TRANSFER && goals.length > 0 && t.amount > 0 && (
+          <div className="field">
+            <div className="fieldlbl">Toward a goal?</div>
+            <div className="chips">
+              <button type="button" className="chip" aria-pressed={!goalId} onClick={() => setGoalId("")}>No</button>
+              {goals.map((g) => <button key={g.id} type="button" className="chip" aria-pressed={goalId === g.id} onClick={() => setGoalId(g.id)}>{g.kind === "loan" ? `Extra payment: ${g.name}` : g.name}</button>)}
+            </div>
+          </div>
+        )}
 
         {hasParts(cat) && (
           <div className="field">

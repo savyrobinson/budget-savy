@@ -14,6 +14,7 @@ export async function GET() {
     database: false,
     categories: false,
     notifications: false,
+    goals: false,
   };
   if (checks.supabaseUrl && checks.supabaseSecretKey) {
     try {
@@ -23,6 +24,8 @@ export async function GET() {
       checks.categories = !c.error;
       const n = await admin().from("user_settings").select("user_id", { head: true, count: "exact" });
       checks.notifications = !n.error;
+      const g = await admin().from("money_moves").select("id", { head: true, count: "exact" });
+      checks.goals = !g.error;
     } catch (_) {}
   }
   return Response.json({ plaidEnv: PLAID_ENV, checks });

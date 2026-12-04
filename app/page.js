@@ -10,6 +10,7 @@ const CHECK_LABELS = {
   database: "Database tables (run supabase/schema.sql in Supabase)",
   categories: "Budget categories table (run supabase/updates/002-categories.sql in Supabase)",
   notifications: "Notifications tables (run supabase/updates/003-notifications.sql in Supabase)",
+  goals: "Goals tables (run supabase/updates/006-goals.sql in Supabase)",
   plaidKeys: "Plaid keys (PLAID_CLIENT_ID and PLAID_SECRET)",
   allowedEmails: "Your email (ALLOWED_EMAILS)",
 };

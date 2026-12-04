@@ -6,6 +6,8 @@ import BudgetTab from "./BudgetTab";
 import ActivityTab from "./ActivityTab";
 import AccountsTab from "./AccountsTab";
 import SettingsTab from "./SettingsTab";
+import GoalsTab from "./GoalsTab";
+import { matchMoves, rolloversFor } from "@/lib/goals";
 import CategorySetup from "./CategorySetup";
 import TxSheet from "./TxSheet";
 import AddSheet from "./AddSheet";
@@ -18,6 +20,7 @@ const TABS = [
   ["budget", "Budget"],
   ["activity", "Activity"],
   ["accounts", "Accounts"],
+  ["goals", "Goals"],
   ["settings", "Settings"],
 ];
 
@@ -37,6 +40,8 @@ export default function AppShell({ session, plaidEnv }) {
   const [cats, setCats] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [tx, setTx] = useState([]);
+  const [goals, setGoals] = useState([]);
+  const [moves, setMoves] = useState([]);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [openTx, setOpenTx] = useState(null);   // id of the purchase being reviewed
@@ -86,12 +91,20 @@ export default function AppShell({ session, plaidEnv }) {
   const load = useCallback(async () => {
     try {
       const since = `${shiftMonth(thisMonth(), -12)}-01`;
-      const [c, a, t] = await Promise.all([
+      const [c, a, t, g, m] = await Promise.all([
         readAll(() => supabase.from("categories").select("*").order("sort").order("created_at")),
         readAll(() => supabase.from("accounts").select("*").order("type")),
         readAll(() => supabase.from("transactions").select("*").gte("date", since).order("date", { ascending: false }).order("id")),
+        readAll(() => supabase.from("goals").select("*").order("sort").order("created_at")),
+        readAll(() => supabase.from("money_moves").select("*").gte("month", shiftMonth(thisMonth(), -13)).order("decided_at")),
       ]);
-      setCats(c); setAccounts(a); setTx(t); setError("");
+      // Planned money moves: check them off when the bank shows a matching transfer.
+      for (const { move, tx: hit } of matchMoves(m, t, c)) {
+        move.status = "done"; move.tx_id = hit.id; hit.goal_id = move.goal_id; hit.category = hit.category || "transfer"; hit.reviewed = true;
+        await supabase.from("money_moves").update({ status: "done", tx_id: hit.id }).eq("id", move.id);
+        await supabase.from("transactions").update({ goal_id: move.goal_id, category: hit.category, reviewed: true }).eq("id", hit.id);
+      }
+      setCats(c); setAccounts(a); setTx(t); setGoals(g); setMoves(m); setError("");
     } catch (e) { setError(e.message); setCats((x) => x ?? []); }
   }, []);
 
@@ -136,7 +149,8 @@ export default function AppShell({ session, plaidEnv }) {
   if (cats === null) return <main className="wrap"><p className="muted">Loading…</p></main>;
   if (!cats.length) return <CategorySetup userId={session.user.id} onDone={load} error={error} />;
 
-  const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats };
+  const rollovers = rolloversFor(moves, thisMonth());
+  const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats, goals, setGoals, moves, rollovers };
   const current = tx.find((t) => t.id === openTx);
 
   return (
@@ -147,6 +161,7 @@ export default function AppShell({ session, plaidEnv }) {
         {tab === "budget" && <BudgetTab {...ctx} reviewCount={reviewCount} goActivity={() => setTab("activity")} />}
         {tab === "activity" && <ActivityTab {...ctx} />}
         {tab === "accounts" && <AccountsTab {...ctx} />}
+        {tab === "goals" && <GoalsTab {...ctx} />}
         {tab === "settings" && <SettingsTab {...ctx} />}
       </main>
 
