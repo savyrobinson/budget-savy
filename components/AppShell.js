@@ -35,13 +35,16 @@ async function readAll(query) {
   }
 }
 
-export default function AppShell({ session, plaidEnv }) {
+export default function AppShell({ session, plaidEnv, receiptScanning }) {
   const [tab, setTab] = useState("budget");
   const [cats, setCats] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [tx, setTx] = useState([]);
   const [goals, setGoals] = useState([]);
   const [moves, setMoves] = useState([]);
+  const [settings, setSettings] = useState({});
+  const [rules, setRules] = useState([]);
+  const [ruleOffer, setRuleOffer] = useState(null); // {merchant, category_id}
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [openTx, setOpenTx] = useState(null);   // id of the purchase being reviewed
@@ -105,8 +108,32 @@ export default function AppShell({ session, plaidEnv }) {
         await supabase.from("transactions").update({ goal_id: move.goal_id, category: hit.category, reviewed: true }).eq("id", hit.id);
       }
       setCats(c); setAccounts(a); setTx(t); setGoals(g); setMoves(m); setError("");
+      const [{ data: us }, { data: ru }] = await Promise.all([
+        supabase.from("user_settings").select("*").eq("user_id", session.user.id).maybeSingle(),
+        supabase.from("merchant_rules").select("*"),
+      ]);
+      setSettings(us || {}); setRules(ru || []);
     } catch (e) { setError(e.message); setCats((x) => x ?? []); }
-  }, []);
+  }, [session]);
+
+  // Offer "Always put Starbucks in Food & drinks?" after you categorize a store
+  // that doesn't have a rule yet.
+  const offerRule = useCallback((merchant, category_id) => {
+    const m = merchant.trim().toLowerCase();
+    if (!m || rules.some((r) => r.merchant === m)) return;
+    setRuleOffer({ merchant: merchant.trim(), category_id });
+  }, [rules]);
+  async function acceptRule() {
+    const o = ruleOffer; setRuleOffer(null);
+    const m = o.merchant.toLowerCase();
+    const { error } = await supabase.from("merchant_rules").insert({ user_id: session.user.id, merchant: m, category_id: o.category_id });
+    if (error) return setError(error.message);
+    // Sort anything from that store still waiting for review.
+    const waiting = tx.filter((t) => !t.reviewed && (t.merchant || "").toLowerCase() === m && t.amount > 0);
+    for (const t of waiting) await supabase.from("transactions").update({ category: o.category_id, reviewed: true, by_rule: true }).eq("id", t.id);
+    await load();
+    flash(waiting.length ? `Rule saved · ${waiting.length} more sorted` : "Rule saved");
+  }
 
   // Load, then quietly pull anything new from the bank each time the app opens.
   useEffect(() => {
@@ -150,7 +177,8 @@ export default function AppShell({ session, plaidEnv }) {
   if (!cats.length) return <CategorySetup userId={session.user.id} onDone={load} error={error} />;
 
   const rollovers = rolloversFor(moves, thisMonth());
-  const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats, goals, setGoals, moves, rollovers };
+  const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats, goals, setGoals, moves, rollovers,
+    settings, setSettings, rules, setRules, offerRule, receiptScanning, scanReady: !!receiptScanning && settings.scan_enabled !== false };
   const current = tx.find((t) => t.id === openTx);
 
   return (
@@ -176,6 +204,14 @@ export default function AppShell({ session, plaidEnv }) {
       {current && <TxSheet {...ctx} t={current} onClose={() => setOpenTx(null)} />}
       {addOpen && <AddSheet {...ctx} edit={addOpen.edit} onClose={() => setAddOpen(null)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
+      {ruleOffer && !current && (
+        <div className="rulebar" role="status">
+          <div><b>Always put {ruleOffer.merchant} in {cats.find((c) => c.id === ruleOffer.category_id)?.name}?</b>
+            <span className="sm">New {ruleOffer.merchant} purchases will be sorted and approved for you.</span></div>
+          <div className="btns"><button className="mini" type="button" onClick={() => setRuleOffer(null)}>Not now</button>
+            <button className="mini go" type="button" onClick={acceptRule}>Always</button></div>
+        </div>
+      )}
     </>
   );
 }

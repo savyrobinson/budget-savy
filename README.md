@@ -4,7 +4,7 @@ A personal budgeting app for iPhone. It links your bank, cards and loans through
 
 Each person runs **their own copy**. Your data stays in your own accounts and nobody else can see it.
 
-> Current version: budget with pace, review and approve, purchases added by hand, notifications and reminders, Face ID lock, bills (due dates, autopay, calendar, parts, yearly-bill funds), and goals (savings goals, loan payoff planner, monthly leftovers with rollover and planned money moves). Reports are being added.
+> Current version: budget with pace, review and approve, purchases added by hand, notifications and reminders, Face ID lock, bills (due dates, autopay, calendar, parts, yearly-bill funds), goals (savings, loan payoff, leftovers, planned money moves), split purchases with sales tax, receipt photos and optional receipt scanning, and merchant rules. Pay-me-back, work expenses and reports are being added.
 
 ## Set up your own copy
 
@@ -60,6 +60,14 @@ Tap **Link an account**, pick any bank, and sign in with **user_good** / **pass_
 1. In Plaid, request Production access (free Trial plan).
 2. In Vercel, change `PLAID_SECRET` to your **Production** secret and `PLAID_ENV` to `production`, then redeploy.
 3. Link your real accounts in the app.
+
+## Receipt scanning (optional)
+
+Receipt photos always save for free. To have the app read receipts (about 0.1¢ per scan):
+
+1. Create an account at **console.anthropic.com** (separate from any Claude subscription), add a small prepaid credit (the minimum is plenty), and create an API key.
+2. In Vercel → **Settings → Environment Variables**, add `ANTHROPIC_API_KEY` with that key, then redeploy.
+3. Turn scanning on or off any time in the app under **Settings → Receipts & sales tax**.
 
 ## Database updates
 

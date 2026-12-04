@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { needsReview, effectiveCategory, suggestCategory, TRANSFER, todayStr } from "@/lib/budget";
+import { needsReview, effectiveCategory, suggestCategory, TRANSFER, SPLIT, todayStr } from "@/lib/budget";
 import { money, dayLabel } from "@/lib/format";
 import { isFundBill, fundRole } from "@/lib/bills";
 
@@ -32,7 +32,7 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
   }
 
   const search = q.trim().toLowerCase();
-  const matches = (t) => !search || [t.merchant, t.description, t.note, label(effectiveCategory(t, cats)), where(t), Math.abs(t.amount).toFixed(2)]
+  const matches = (t) => !search || [t.merchant, t.description, t.note, label(effectiveCategory(t, cats)), ...(t.splits || []).map((sp) => label(sp.category_id)), where(t), Math.abs(t.amount).toFixed(2)]
     .some((v) => v && String(v).toLowerCase().includes(search));
   const cutoff = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const history = tx.filter((t) => !needsReview(t, cats) && (search ? matches(t) : t.date >= cutoff));
@@ -49,7 +49,10 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
         <div className={`amt ${plus && !xfer ? "in" : ""} ${xfer ? "muted" : ""}`}>{plus && !xfer ? "+" : ""}{money(Math.abs(t.amount))}</div>
         <div className="sub">
           {t.pending && <span className="tag">Pending</span>}
+          {t.by_rule && <span className="tag">By your rule</span>}
+          {t.receipt_path && <span className="tag">Receipt</span>}
           {xfer ? <span className="tag">Transfer, not spending</span>
+            : c === SPLIT ? t.splits.map((sp) => <span className="tag" key={sp.category_id}>{label(sp.category_id) || "?"} {money(sp.amount)}</span>)
             : c ? <span className="tag">{isFundBill(cats.find((x) => x.id === c)) ? (fundRole(t) === "set_aside" ? `Set aside: ${label(c)}` : `${label(c)} · paid from fund`) : label(c)}</span>
             : <span className="tag need">Needs category</span>}
           {plus && !xfer && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}

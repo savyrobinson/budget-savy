@@ -6,8 +6,10 @@ import { isFundBill, hasParts } from "@/lib/bills";
 import { money } from "@/lib/format";
 import { NotificationSettings, LockSetting } from "./AlertSettings";
 import BillSettings from "./BillSettings";
+import { ReceiptSettings, RulesSettings } from "./ExtrasSettings";
 
-export default function SettingsTab({ cats, setCats, load, session, flash, setError, api, tx }) {
+export default function SettingsTab(props) {
+  const { cats, setCats, load, session, flash, setError, api, tx } = props;
   const [open, setOpen] = useState(null);
   const [del, setDel] = useState(null);
 
@@ -90,6 +92,9 @@ export default function SettingsTab({ cats, setCats, load, session, flash, setEr
           <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => add(g.id)}>+ Add a category</button>
         </section>
       ))}
+
+      <ReceiptSettings {...props} />
+      <RulesSettings {...props} />
 
       <section className="card">
         <h2>Account</h2>

@@ -1,0 +1,60 @@
+"use client";
+import { GROUPS } from "@/lib/budget";
+import { lineAmount } from "@/lib/split";
+import { money } from "@/lib/format";
+
+// The items in a split purchase. Manual splits list only the exceptions; the
+// main category gets the rest. Scanned receipts list every item.
+export default function SplitEditor({ lines, setLines, cats, rate, setRate, makeStd, setMakeStd, stdRate, result, fromReceipt }) {
+  const set = (i, patch) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const needsRate = lines.some((l) => l.taxed && l.tax == null);
+  const spendCats = cats.filter((c) => c.grp !== "income");
+
+  return (
+    <div className="split">
+      <div className="fieldlbl">{fromReceipt ? "Items on the receipt" : "Items that go somewhere else"}</div>
+      {lines.map((l, i) => (
+        <div className="sline" key={i}>
+          <div className="slrow">
+            <input type="text" maxLength={60} placeholder="Item (optional)" value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} aria-label="Item" />
+            <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" step="0.01" placeholder="0.00" value={l.price ?? ""}
+              onChange={(e) => set(i, { price: e.target.value === "" ? "" : Number(e.target.value), ...(l.tax != null ? { tax: null } : {}) })} aria-label="Price" /></div>
+          </div>
+          <div className="slrow">
+            <select value={l.category_id || ""} onChange={(e) => set(i, { category_id: e.target.value || null })} aria-label="Category">
+              <option value="">Category…</option>
+              {GROUPS.filter((g) => g.id !== "income").map((g) => (
+                <optgroup key={g.id} label={g.label}>
+                  {spendCats.filter((c) => c.grp === g.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <label className="checkrow taxchk"><input type="checkbox" checked={!!l.taxed} onChange={(e) => set(i, { taxed: e.target.checked, tax: null })} /> Taxed</label>
+          </div>
+          <div className="sm muted slfoot">
+            <span>{l.taxed && Number(l.price) ? `${money(lineAmount(l, rate))} with tax` : ""}</span>
+            <button type="button" className="linkbtn" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setLines([...lines, { name: "", price: "", category_id: null, taxed: false }])}>+ Add item</button>
+
+      {needsRate && (
+        <div className="field">
+          <label htmlFor="taxRate">Sales tax rate for this purchase (%)</label>
+          <input id="taxRate" type="number" inputMode="decimal" step="0.01" min="0" max="20" placeholder="e.g. 8.1" value={rate ?? ""} onChange={(e) => setRate(e.target.value === "" ? null : Number(e.target.value))} />
+          {Number(rate) !== Number(stdRate) && rate != null && (
+            <label className="checkrow"><input type="checkbox" checked={makeStd} onChange={(e) => setMakeStd(e.target.checked)} /> Make {rate}% my standard rate{stdRate != null ? ` (now ${stdRate}%)` : ""}</label>
+          )}
+          <span className="sm muted">Groceries usually aren&apos;t taxed in Washington, so leave those unchecked.</span>
+        </div>
+      )}
+
+      {result && (result.error
+        ? <div className="err">{result.error}</div>
+        : <div className="sumrows">
+            {result.splits.map((sp) => <div key={sp.category_id}><span>{cats.find((c) => c.id === sp.category_id)?.name}</span><b>{money(sp.amount)}</b></div>)}
+          </div>)}
+    </div>
+  );
+}

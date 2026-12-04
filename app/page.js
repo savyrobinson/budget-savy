@@ -11,6 +11,7 @@ const CHECK_LABELS = {
   categories: "Budget categories table (run supabase/updates/002-categories.sql in Supabase)",
   notifications: "Notifications tables (run supabase/updates/003-notifications.sql in Supabase)",
   goals: "Goals tables (run supabase/updates/006-goals.sql in Supabase)",
+  extras: "Splits, receipts and rules (run supabase/updates/007-splits-receipts-rules.sql in Supabase)",
   plaidKeys: "Plaid keys (PLAID_CLIENT_ID and PLAID_SECRET)",
   allowedEmails: "Your email (ALLOWED_EMAILS)",
 };
@@ -33,7 +34,7 @@ export default function Home() {
   const missing = Object.entries(health.checks || {}).filter(([, ok]) => !ok);
   if (!supabaseReady || missing.length) return <SetupCheck health={health} />;
   if (!session) return <SignIn />;
-  return <AppShell session={session} plaidEnv={health.plaidEnv} />;
+  return <AppShell session={session} plaidEnv={health.plaidEnv} receiptScanning={health.receiptScanning} />;
 }
 
 function SetupCheck({ health }) {
