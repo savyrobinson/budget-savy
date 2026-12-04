@@ -18,7 +18,7 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
           <div className="slrow">
             <input type="text" maxLength={60} placeholder="Item (optional)" value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} aria-label="Item" />
             <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" step="0.01" placeholder="0.00" value={l.price ?? ""}
-              onChange={(e) => set(i, { price: e.target.value === "" ? "" : Number(e.target.value), ...(l.tax != null ? { tax: null } : {}) })} aria-label="Price" /></div>
+              onChange={(e) => set(i, { price: e.target.value === "" ? "" : Number(e.target.value), qty: 1, unit_price: null, ...(l.tax != null ? { tax: null } : {}) })} aria-label="Price" /></div>
           </div>
           <div className="slrow">
             <select value={l.category_id || ""} onChange={(e) => set(i, { category_id: e.target.value || null })} aria-label="Category">
@@ -32,7 +32,11 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
             <label className="checkrow taxchk"><input type="checkbox" checked={!!l.taxed} onChange={(e) => set(i, { taxed: e.target.checked, tax: null })} /> Taxed</label>
           </div>
           <div className="sm muted slfoot">
-            <span>{l.taxed && Number(l.price) ? `${money(lineAmount(l, rate))} with tax` : ""}</span>
+            <span>
+              {l.qty > 1 ? `${l.qty} × ${money(l.unit_price ?? Number(l.price) / l.qty)}` : ""}
+              {l.qty > 1 && l.taxed && Number(l.price) ? " · " : ""}
+              {l.taxed && Number(l.price) ? `${money(lineAmount(l, rate))} with tax` : ""}
+            </span>
             <button type="button" className="linkbtn" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button>
           </div>
         </div>

@@ -23,10 +23,10 @@ export async function POST(req) {
     const list = (cats || []).filter((c) => c.grp !== "income").map((c) => `${c.id} | ${c.name} | ${c.type}`).join("\n");
 
     const prompt = `Read this store receipt and reply with ONLY a JSON object, no other text:
-{"store": string, "items": [{"name": string, "price": number, "taxed": boolean, "category_id": string}], "subtotal": number, "tax": number, "total": number}
+{"store": string, "items": [{"name": string, "qty": number, "unit_price": number, "price": number, "taxed": boolean, "category_id": string}], "subtotal": number, "tax": number, "total": number}
 
 Rules:
-- One entry per item line. "price" is what was paid for that line (after any discount/coupon on that item; a separate coupon line can be a negative price).
+- One entry per item line. "qty" is how many were bought (1 if not shown; weight items like produce: 1). "unit_price" is the price of one (same as price when qty is 1). "price" is what was paid for that line in total (after any discount/coupon on that item; a separate coupon line can be a negative price).
 - "taxed": true if the receipt marks the item as taxable (often a T, TX, or tax-code letter next to the price). If there are no markings, guess: in Washington State, groceries/food are usually not taxed; household goods, pet supplies, alcohol, prepared food and most other things are.
 - "tax" is the total sales tax printed on the receipt (0 if none).
 - "category_id": pick the best fit from this list (id | name | kind). Pet food/supplies go to a Pet category if there is one. Food from a grocery store goes to Groceries.
@@ -59,7 +59,9 @@ ${total ? `The card was charged ${Number(total).toFixed(2)}.` : ""}`;
 
     const ids = new Set((cats || []).map((c) => c.id));
     const items = (data.items || []).filter((i) => typeof i.price === "number" && i.name).map((i) => ({
-      name: String(i.name).slice(0, 60), price: Math.round(i.price * 100) / 100, taxed: !!i.taxed, category_id: ids.has(i.category_id) ? i.category_id : null,
+      name: String(i.name).slice(0, 60), price: Math.round(i.price * 100) / 100,
+      qty: Number.isFinite(i.qty) && i.qty > 1 ? Math.round(i.qty * 1000) / 1000 : 1,
+      unit_price: Number.isFinite(i.unit_price) ? Math.round(i.unit_price * 100) / 100 : null, taxed: !!i.taxed, category_id: ids.has(i.category_id) ? i.category_id : null,
     }));
 
     // Keep a running total of what scanning has cost.
