@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { needsReview, effectiveCategory, suggestCategory, TRANSFER, SPLIT, todayStr } from "@/lib/budget";
+import { needsReview, effectiveCategory, suggestCategory, TRANSFER, SPLIT, WORK, REPAY, REIMB, todayStr } from "@/lib/budget";
 import { money, dayLabel } from "@/lib/format";
 import { isFundBill, fundRole } from "@/lib/bills";
 
@@ -9,7 +9,7 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
   const [days, setDays] = useState(60);
   const catName = useMemo(() => Object.fromEntries(cats.map((c) => [c.id, c.name])), [cats]);
   const acct = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, `${a.nickname || a.name} ••${a.mask}`])), [accounts]);
-  const label = (id) => (id === TRANSFER ? "Transfer" : catName[id] || null);
+  const label = (id) => ({ [TRANSFER]: "Transfer", [WORK]: "Work expense", [REPAY]: "Paid back · not income", [REIMB]: "Work reimbursement · not income" }[id] || catName[id] || null);
   const where = (t) => (t.manual ? `Added by you · ${t.paid_with || "Cash"}` : acct[t.account_id] || "");
 
   const review = tx.filter((t) => needsReview(t, cats));
@@ -50,12 +50,15 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
         <div className="sub">
           {t.pending && <span className="tag">Pending</span>}
           {t.by_rule && <span className="tag">By your rule</span>}
+          {t.work && <span className={`tag ${t.reimb_status === "paid" ? "good" : "need"}`}>{t.reimb_status === "paid" ? "Reimbursed" : "Waiting for reimbursement"}</span>}
+          {t.iou && <span className={`tag ${t.iou.status === "waiting" ? "need" : ""}`}>{t.iou.status === "paid" ? `${t.iou.who} paid back ${money(t.iou.amount)}` : t.iou.status === "forgiven" ? "You covered it" : `${t.iou.who} owes ${money(t.iou.amount)}`}</span>}
+          {(t.reimb_amount || t.bonus_amount) ? <span className="tag">{[t.reimb_amount && `${money(t.reimb_amount)} reimbursement`, t.bonus_amount && `${money(t.bonus_amount)} ${(t.extra_kind || "bonus").toLowerCase()}`].filter(Boolean).join(" · ")}</span> : null}
           {t.receipt_path && <span className="tag">Receipt</span>}
           {xfer ? <span className="tag">Transfer, not spending</span>
             : c === SPLIT ? t.splits.map((sp) => <span className="tag" key={sp.category_id}>{label(sp.category_id) || "?"} {money(sp.amount)}</span>)
             : c ? <span className="tag">{isFundBill(cats.find((x) => x.id === c)) ? (fundRole(t) === "set_aside" ? `Set aside: ${label(c)}` : `${label(c)} · paid from fund`) : label(c)}</span>
             : <span className="tag need">Needs category</span>}
-          {plus && !xfer && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}
+          {plus && !xfer && c !== REPAY && c !== REIMB && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}
           {t.note && <span className="note">“{t.note}”</span>}
         </div>
         <div className="sub">{where(t)}</div>

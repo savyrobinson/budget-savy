@@ -62,3 +62,24 @@ export function RulesSettings({ rules, setRules, cats, setError, flash }) {
     </section>
   );
 }
+
+export function ReminderDays({ settings, setSettings, session, setError }) {
+  async function save(patch) {
+    setSettings((s) => ({ ...s, ...patch }));
+    const { error } = await supabase.from("user_settings").upsert({ user_id: session.user.id, ...patch }, { onConflict: "user_id" });
+    if (error) setError(error.message);
+  }
+  const sel = (k, def, opts, label, hint) => (
+    <div className="field"><label htmlFor={k}>{label}</label>
+      <select id={k} value={settings[k] ?? def} onChange={(e) => save({ [k]: Number(e.target.value) })}>
+        {opts.map((d) => <option key={d} value={d}>After {d} days</option>)}
+      </select><span className="sm muted">{hint}</span></div>
+  );
+  return (
+    <section className="card">
+      <h2>Money coming back to you</h2>
+      {sel("iou_days", 14, [7, 10, 14, 21, 30], "Remind me when a friend hasn't paid me back", "One reminder, with a friendly text you can copy and send.")}
+      {sel("work_days", 30, [14, 21, 30, 45, 60], "Remind me about unreimbursed work expenses", "A nudge to check with payroll.")}
+    </section>
+  );
+}

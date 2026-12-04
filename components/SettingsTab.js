@@ -6,7 +6,7 @@ import { isFundBill, hasParts } from "@/lib/bills";
 import { money } from "@/lib/format";
 import { NotificationSettings, LockSetting } from "./AlertSettings";
 import BillSettings from "./BillSettings";
-import { ReceiptSettings, RulesSettings } from "./ExtrasSettings";
+import { ReceiptSettings, RulesSettings, ReminderDays } from "./ExtrasSettings";
 
 export default function SettingsTab(props) {
   const { cats, setCats, load, session, flash, setError, api, tx } = props;
@@ -95,6 +95,7 @@ export default function SettingsTab(props) {
 
       <ReceiptSettings {...props} />
       <RulesSettings {...props} />
+      <ReminderDays {...props} />
 
       <section className="card">
         <h2>Account</h2>

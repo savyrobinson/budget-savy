@@ -8,6 +8,7 @@ import AccountsTab from "./AccountsTab";
 import SettingsTab from "./SettingsTab";
 import GoalsTab from "./GoalsTab";
 import { matchMoves, rolloversFor } from "@/lib/goals";
+import { matchRepayments, repayPatches } from "@/lib/payback";
 import CategorySetup from "./CategorySetup";
 import TxSheet from "./TxSheet";
 import AddSheet from "./AddSheet";
@@ -106,6 +107,13 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
         move.status = "done"; move.tx_id = hit.id; hit.goal_id = move.goal_id; hit.category = hit.category || "transfer"; hit.reviewed = true;
         await supabase.from("money_moves").update({ status: "done", tx_id: hit.id }).eq("id", move.id);
         await supabase.from("transactions").update({ goal_id: move.goal_id, category: hit.category, reviewed: true }).eq("id", hit.id);
+      }
+      // Friends paying you back: match their Venmo/Zelle to what they owe.
+      for (const { purchase, deposit } of matchRepayments(t)) {
+        const patch = repayPatches(purchase, deposit);
+        Object.assign(purchase, patch.purchase); Object.assign(deposit, patch.deposit);
+        await supabase.from("transactions").update(patch.purchase).eq("id", purchase.id);
+        await supabase.from("transactions").update(patch.deposit).eq("id", deposit.id);
       }
       setCats(c); setAccounts(a); setTx(t); setGoals(g); setMoves(m); setError("");
       const [{ data: us }, { data: ru }] = await Promise.all([

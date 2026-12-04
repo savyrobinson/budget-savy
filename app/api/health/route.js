@@ -16,6 +16,7 @@ export async function GET() {
     notifications: false,
     goals: false,
     extras: false,
+    payback: false,
   };
   if (checks.supabaseUrl && checks.supabaseSecretKey) {
     try {
@@ -29,6 +30,8 @@ export async function GET() {
       checks.goals = !g.error;
       const x = await admin().from("merchant_rules").select("id", { head: true, count: "exact" });
       checks.extras = !x.error;
+      const pb = await admin().from("transactions").select("iou", { head: true, count: "exact" });
+      checks.payback = !pb.error;
     } catch (_) {}
   }
   return Response.json({ plaidEnv: PLAID_ENV, checks, receiptScanning: Boolean(process.env.ANTHROPIC_API_KEY) });

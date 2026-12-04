@@ -12,6 +12,7 @@ const CHECK_LABELS = {
   notifications: "Notifications tables (run supabase/updates/003-notifications.sql in Supabase)",
   goals: "Goals tables (run supabase/updates/006-goals.sql in Supabase)",
   extras: "Splits, receipts and rules (run supabase/updates/007-splits-receipts-rules.sql in Supabase)",
+  payback: "Pay-me-back and work expenses (run supabase/updates/008-payback-work.sql in Supabase)",
   plaidKeys: "Plaid keys (PLAID_CLIENT_ID and PLAID_SECRET)",
   allowedEmails: "Your email (ALLOWED_EMAILS)",
 };

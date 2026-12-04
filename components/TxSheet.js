@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { GROUPS, TRANSFER, SPLIT, effectiveCategory, r2 } from "@/lib/budget";
+import { GROUPS, TRANSFER, SPLIT, REPAY, REIMB, effectiveCategory, suggestCategory, r2, todayStr } from "@/lib/budget";
+import { openIous, workWaiting, usualPaycheck, repayPatches } from "@/lib/payback";
+import { OweBox, WorkBox, IncomingKind, PickIou, PickWork, PayExtras } from "./TxExtras";
 import { allocTax, buildSplits } from "@/lib/split";
 import { shrink, uploadReceipt, receiptUrl } from "@/lib/receipt";
 import SplitEditor from "./SplitEditor";
@@ -10,10 +12,26 @@ import { isFundBill, fundRole, hasParts, partOf } from "@/lib/bills";
 import { supabase as sb } from "@/lib/supabaseBrowser";
 
 // The purchase screen: pick a category, add a note, approve.
-export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [], settings = {}, setSettings, session, api, offerRule, scanReady }) {
+export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [], settings = {}, setSettings, session, api, offerRule, scanReady }) {
   const isSplit0 = effectiveCategory(t, cats) === SPLIT;
   // Main category: for a split, the one that got the rest (or the biggest share).
-  const [sel, setSel] = useState(() => isSplit0 ? (t.lines?.main || [...t.splits].sort((a, b) => b.amount - a.amount)[0]?.category_id) : effectiveCategory(t, cats));
+  const [sel, setSel] = useState(() => isSplit0 ? (t.lines?.main || [...t.splits].sort((a, b) => b.amount - a.amount)[0]?.category_id)
+    : t.work || t.category === REPAY || t.category === REIMB ? suggestCategory({ ...t, category: null }, cats) : effectiveCategory(t, cats));
+  // Someone paying me back / work expense (money going out)
+  const [owe, setOwe] = useState(!!t.iou && t.iou.status !== "forgiven");
+  const [who, setWho] = useState(t.iou?.who || "");
+  const [oweAmt, setOweAmt] = useState(t.iou?.amount != null ? String(t.iou.amount) : "");
+  const [work, setWork] = useState(!!t.work);
+  // Money coming in: income/refund, a payback, or a work reimbursement
+  const ious = useMemo(() => openIous(tx).concat(t.category === REPAY ? tx.filter((x) => x.id === t.repay_for) : []), [tx, t]);
+  const waitingWork = useMemo(() => workWaiting(tx).concat(tx.filter((x) => x.work && x.reimbursed_by === t.id && x.reimb_status === "paid")), [tx, t]);
+  const [inKind, setInKind] = useState(t.category === REPAY ? "repay" : t.category === REIMB ? "reimb" : "normal");
+  const [iouPick, setIouPick] = useState(t.repay_for || null);
+  const [workPick, setWorkPick] = useState(() => tx.filter((x) => x.reimbursed_by === t.id).map((x) => x.id));
+  const [payOpen, setPayOpen] = useState(!!(t.reimb_amount || t.bonus_amount));
+  const [extra, setExtra] = useState(t.reimb_amount || t.bonus_amount ? String(r2((Number(t.reimb_amount) || 0) + (Number(t.bonus_amount) || 0))) : "");
+  const [extraKind, setExtraKind] = useState(t.extra_kind || "Bonus");
+  const [rmArmed, setRmArmed] = useState(false);
   const [split, setSplit] = useState(isSplit0);
   const [lines, setLines] = useState(() => (t.lines?.items || []));
   const [fromReceipt, setFromReceipt] = useState(!!t.lines?.receipt);
@@ -45,7 +63,29 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
   const total = Math.abs(t.amount);
   const result = useMemo(() => split ? buildSplits(total, sel, lines.filter((l) => Number(l.price)), rate) : null, [split, total, sel, lines, rate]);
-  const canSplit = sel !== TRANSFER && cat?.grp !== "income" && !isFundBill(cat);
+  const canSplit = sel !== TRANSFER && cat?.grp !== "income" && !isFundBill(cat) && !work && !owe;
+  const outgoing = t.amount > 0, incoming = t.amount < 0;
+  const special = incoming && inKind !== "normal"; // payback or reimbursement: no category needed
+  const shareBad = owe && !(Number(oweAmt) > 0 && Number(oweAmt) < total && who.trim());
+  const usual = useMemo(() => (cat?.grp === "income" ? usualPaycheck(tx, sel, t.id) : null), [tx, sel, t.id, cat]);
+  const reimbPicked = r2(waitingWork.filter((x) => workPick.includes(x.id)).reduce((s, x) => s + x.amount, 0));
+
+  // Remove the receipt photo (wrong receipt?). A split made from it is cleared too.
+  async function removeReceipt() {
+    if (!rmArmed) return setRmArmed(true);
+    setRmArmed(false);
+    if (path) await sb.storage.from("receipts").remove([path]);
+    await saveTx(t.id, { receipt_path: null });
+    setPath(null); setPhoto(null);
+    if (fromReceipt) { setSplit(false); setLines([]); setFromReceipt(false); setScanNote("Receipt removed and its items cleared. Scan the right one or pick a category."); }
+    else flash("Receipt removed");
+  }
+
+  // Link (or unlink) work expenses to the deposit that paid them back.
+  async function linkWork(ids) {
+    for (const x of tx.filter((x) => x.reimbursed_by === t.id && !ids.includes(x.id))) await saveTx(x.id, { reimb_status: "waiting", reimbursed_by: null });
+    for (const id of ids) await saveTx(id, { reimb_status: "paid", reimbursed_by: t.id });
+  }
 
   // Receipt photo: save it (always free); optionally scan it.
   async function onPhoto(file) {
@@ -81,6 +121,43 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
   }
 
   async function save() {
+    const base = { note: note.trim() || null, reviewed: true };
+    // Work expense: out of the budget until reimbursed.
+    if (outgoing && work) {
+      await saveTx(t.id, { ...base, work: true, reimb_status: t.reimb_status === "paid" ? "paid" : "waiting", category: null, splits: null, lines: null, iou: null });
+      flash("Marked as a work expense · waiting for reimbursement"); onClose(); return;
+    }
+    if (t.work) await saveTx(t.id, { work: false, reimb_status: null });
+    // A friend paying you back.
+    if (special && inKind === "repay") {
+      const p = tx.find((x) => x.id === iouPick); if (!p) return setError("Pick who's paying you back.");
+      const patch = repayPatches(p, t);
+      await saveTx(t.id, { ...base, ...patch.deposit });
+      await saveTx(p.id, patch.purchase);
+      flash(`${p.iou.who} paid you back · not counted as income`); onClose(); return;
+    }
+    // A work reimbursement deposit.
+    if (special && inKind === "reimb") {
+      if (!workPick.length) return setError("Pick the work expenses this pays back.");
+      await saveTx(t.id, { ...base, category: REIMB, reimb_amount: null, bonus_amount: null });
+      await linkWork(workPick);
+      flash(`${money(reimbPicked)} reimbursed · not counted as income`); onClose(); return;
+    }
+    if (t.category === REPAY && t.repay_for) { // was a payback, now isn't
+      const p = tx.find((x) => x.id === t.repay_for);
+      if (p?.iou) await saveTx(p.id, { iou: { ...p.iou, status: "waiting", paid_by: null } });
+      await saveTx(t.id, { repay_for: null });
+    }
+    // Paycheck extras.
+    if (incoming && cat?.grp === "income") {
+      const ex = payOpen ? Number(extra) || 0 : 0;
+      const reimb = payOpen ? reimbPicked : 0;
+      await saveTx(t.id, { reimb_amount: reimb || null, bonus_amount: r2(ex - reimb) > 0 ? r2(ex - reimb) : null, extra_kind: r2(ex - reimb) > 0 ? extraKind : null });
+      await linkWork(payOpen ? workPick : []);
+    }
+    // Someone's paying me back.
+    const iou = outgoing && owe && !split ? { who: who.trim(), amount: r2(Number(oweAmt)), status: t.iou?.status === "paid" ? "paid" : "waiting", paid_by: t.iou?.paid_by || null, since: t.iou?.since || todayStr() } : null;
+    if (outgoing) await saveTx(t.id, { iou: iou || (t.iou?.status === "forgiven" ? t.iou : null) });
     if (split) {
       if (result.error) return;
       if (result.splits.length < 2) { setSplit(false); }
@@ -133,6 +210,7 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
           <div className="sm muted">{dayLabel(t.date)} · {where}{t.pending ? " · Pending" : ""}</div>
         </div>
 
+        {!(outgoing && work) && !special && (<>
         <div className="fieldlbl">{split ? "Main category (gets the rest)" : !t.reviewed && sel && !t.category ? "Category (suggested)" : isReturn ? "Which category gets this money back?" : "Category"}</div>
         <div className="chips">
           {order.map((g) => {
@@ -143,6 +221,17 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
           {!split && <div className="chiphdr">Not spending</div>}
           {!split && chip(TRANSFER, "Transfer between my accounts")}
         </div>
+        </>)}
+
+        {outgoing && !split && <OweBox on={owe} setOn={(v) => { setOwe(v); if (v) setWork(false); }} who={who} setWho={setWho} amt={oweAmt} setAmt={setOweAmt} total={total} />}
+        {outgoing && !split && <WorkBox on={work} setOn={(v) => { setWork(v); if (v) setOwe(false); }} />}
+        {incoming && <IncomingKind kind={inKind} setKind={setInKind} ious={ious} work={waitingWork} />}
+        {special && inKind === "repay" && <PickIou ious={ious} pick={iouPick} setPick={setIouPick} />}
+        {special && inKind === "reimb" && <PickWork work={waitingWork} picked={workPick} setPicked={setWorkPick} />}
+        {incoming && !special && cat?.grp === "income" && (
+          <PayExtras amount={total} usual={usual} open={payOpen} setOpen={setPayOpen} extra={extra} setExtra={setExtra}
+            work={waitingWork} picked={workPick} setPicked={setWorkPick} kind={extraKind} setKind={setExtraKind} />
+        )}
 
         {canSplit && t.amount > 0 && (
           <div className="btns">
@@ -194,7 +283,10 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
 
         <div className="receipt">
           {photo ? <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt="Receipt" /></a> : null}
-          <button type="button" className="mini" disabled={!!busy} onClick={() => { scanAfterPick.current = false; fileRef.current?.click(); }}>{path ? "Replace receipt photo" : "Add receipt photo"}</button>
+          <div className="btns">
+            <button type="button" className="mini" disabled={!!busy} onClick={() => { scanAfterPick.current = false; fileRef.current?.click(); }}>{path ? "Replace receipt photo" : "Add receipt photo"}</button>
+            {path && <button type="button" className="linkbtn" disabled={!!busy} onClick={removeReceipt}>{rmArmed ? `Tap again to remove${fromReceipt ? " (clears the scanned items)" : ""}` : "Remove receipt"}</button>}
+          </div>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
 
@@ -208,7 +300,7 @@ export default function TxSheet({ t, cats, accounts, saveTx, onClose, flash, ope
 
         <div className="actions">
           <button className="btn" type="button" onClick={onClose}>Later</button>
-          <button className="btn primary" type="button" onClick={save} disabled={!!busy || noteMissing || (split ? !!result?.error : !sel)}>{t.reviewed ? "Save" : "Save & approve"}</button>
+          <button className="btn primary" type="button" onClick={save} disabled={!!busy || shareBad || (special ? (inKind === "repay" ? !iouPick : !workPick.length) : outgoing && work ? false : noteMissing || (split ? !!result?.error : !sel))}>{t.reviewed ? "Save" : "Save & approve"}</button>
         </div>
       </section>
     </>

@@ -6,6 +6,7 @@ import { isFundBill, billsCalendar, dueDateIn } from "@/lib/bills";
 import BillsCalendar from "./BillsCalendar";
 import LeftoversSheet from "./LeftoversSheet";
 import MovesCard from "./MovesCard";
+import { OwedCard, WorkCard } from "./OwedCards";
 import { rolloversFor } from "@/lib/goals";
 
 export default function BudgetTab(props) {
@@ -73,6 +74,8 @@ export default function BudgetTab(props) {
         </button>
       )}
       {isNow && <MovesCard {...props} />}
+      {isNow && <OwedCard {...props} />}
+      {isNow && <WorkCard {...props} />}
 
       {isNow && reviewCount > 0 && (
         <button type="button" className="alert" onClick={goActivity}>
