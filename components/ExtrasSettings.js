@@ -11,7 +11,7 @@ export function ReceiptSettings({ settings, setSettings, session, receiptScannin
   }
   const [rate, setRate] = useState(settings.tax_rate ?? "");
   return (
-    <section className="card">
+    <section className="card" id="sec-receipts">
       <h2>Receipts & sales tax</h2>
       <div className="field"><label htmlFor="stdRate">Standard sales tax rate (%)</label>
         <input id="stdRate" type="number" inputMode="decimal" step="0.01" min="0" max="20" placeholder="e.g. 8.1" value={rate}
@@ -32,7 +32,7 @@ export function ReceiptSettings({ settings, setSettings, session, receiptScannin
 
 export function RulesSettings({ rules, setRules, cats, setError, flash }) {
   if (!rules.length) return (
-    <section className="card"><h2>Merchant rules</h2>
+    <section className="card" id="sec-rules"><h2>Merchant rules</h2>
       <span className="sm muted">After you categorize a store, the app offers to always sort it that way. Your rules show up here.</span></section>
   );
   async function remove(r) {
@@ -46,7 +46,7 @@ export function RulesSettings({ rules, setRules, cats, setError, flash }) {
     setRules((l) => l.map((x) => (x.id === r.id ? { ...x, category_id } : x)));
   }
   return (
-    <section className="card">
+    <section className="card" id="sec-rules">
       <h2>Merchant rules</h2>
       {rules.map((r) => (
         <div className="lorow" key={r.id}>
@@ -76,7 +76,7 @@ export function ReminderDays({ settings, setSettings, session, setError }) {
       </select><span className="sm muted">{hint}</span></div>
   );
   return (
-    <section className="card">
+    <section className="card" id="sec-remind">
       <h2>Money coming back to you</h2>
       {sel("iou_days", 14, [7, 10, 14, 21, 30], "Remind me when a friend hasn't paid me back", "One reminder, with a friendly text you can copy and send.")}
       {sel("work_days", 30, [14, 21, 30, 45, 60], "Remind me about unreimbursed work expenses", "A nudge to check with payroll.")}

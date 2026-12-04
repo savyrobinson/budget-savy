@@ -14,6 +14,9 @@ export default function BudgetTab(props) {
   const [month, setMonth] = useState(thisMonth());
   const [open, setOpen] = useState(null);
   const [leftovers, setLeftovers] = useState(false);
+  const [reportReady, setReportReady] = useState(() => {
+    try { return localStorage.getItem("bs-report-seen") !== shiftMonth(thisMonth(), -1); } catch (_) { return false; }
+  });
   const S = useMemo(() => monthSummary(tx, cats, month, rolloversFor(moves, month)), [tx, cats, month, moves]);
   // Last month's leftovers: ask once at the start of the month until decided.
   const prev = shiftMonth(thisMonth(), -1);
@@ -69,8 +72,13 @@ export default function BudgetTab(props) {
       </div>
 
       {isNow && !decided && prevLeft > 0 && (
-        <button type="button" className="alert" onClick={() => setLeftovers(true)}>
+        <button type="button" className="alert" id="leftoversAlert" onClick={() => setLeftovers(true)}>
           <b>{monthLabel(prev).split(" ")[0]} leftovers: {money(prevLeft)}</b><span>Roll it over, save it, or put it toward a loan →</span>
+        </button>
+      )}
+      {isNow && reportReady && tx.some((t) => t.date.startsWith(prev)) && (
+        <button type="button" className="alert" id="reportAlert" onClick={() => { try { localStorage.setItem("bs-report-seen", prev); } catch (_) {} setReportReady(false); props.goReport?.(prev); }}>
+          <b>Your {monthLabel(prev).split(" ")[0]} report is ready</b><span>What went well, what went over, and ideas to save →</span>
         </button>
       )}
       {isNow && <MovesCard {...props} />}
@@ -78,12 +86,12 @@ export default function BudgetTab(props) {
       {isNow && <WorkCard {...props} />}
 
       {isNow && reviewCount > 0 && (
-        <button type="button" className="alert" onClick={goActivity}>
+        <button type="button" className="alert" id="reviewAlert" onClick={goActivity}>
           <b>{reviewCount} purchase{reviewCount === 1 ? "" : "s"} to review</b><span>Approve or pick a category →</span>
         </button>
       )}
 
-      <section className="card">
+      <section className="card" id="sec-income">
         <div className="top"><h2>Income</h2><span className="sm muted">{money(S.income.received)} of {money(S.income.expected)}</span></div>
         {S.groups.income.map((c) => (
           <div key={c.id}>
@@ -99,7 +107,7 @@ export default function BudgetTab(props) {
 
       {isNow && <BillsCalendar items={billsCalendar(S.groups.bills, month)} month={month} />}
 
-      <section className="card">
+      <section className="card" id="sec-bills">
         <div className="top"><h2>Bills</h2><span className="sm muted">{S.bills.paidCount} of {S.bills.count} paid</span></div>
         {S.groups.bills.map((c) => {
           const paid = S.billsPaid(c);
@@ -139,7 +147,7 @@ export default function BudgetTab(props) {
       </section>
 
       {S.groups.bills.some(isFundBill) && (
-        <section className="card">
+        <section className="card" id="sec-funds">
           <h2>Bill savings funds</h2>
           {S.groups.bills.filter(isFundBill).map((c) => {
             const f = c.fund;
@@ -160,7 +168,7 @@ export default function BudgetTab(props) {
         </section>
       )}
 
-      <section className="card">
+      <section className="card" id="sec-everyday">
         <div className="top"><h2>Everyday spending</h2><span className="sm muted">{money(E.spent)} of {money(E.budget)}</span></div>
         {S.groups.everyday.map((c) => {
           const pct = c.budget ? c.spent / c.budget : c.spent > 0 ? 1 : 0;

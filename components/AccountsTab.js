@@ -45,29 +45,29 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
       <h1>Accounts</h1>
       <div className="btns">
         <LinkButton api={api} onLinked={async () => { flash("Account linked"); await load(); }} onError={setError} />
-        <button className="btn" onClick={sync} disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
+        <button className="btn" id="syncBtn" onClick={sync} disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
       </div>
 
       {plaidEnv === "sandbox" && accounts.length > 0 && (
-        <div className="card">
+        <div className="card" id="sec-testnotif">
           <h2>Test a notification</h2>
           <span className="sm muted">Test mode only. Makes up a new purchase and sends its notification in about 8 seconds, so you can leave the app and watch it arrive.</span>
           <button className="btn" onClick={testPurchase}>Simulate a new purchase</button>
         </div>
       )}
       {accounts.length > 0 && (
-        <div className="card sumrows">
+        <div className="card sumrows" id="sec-totals">
           <div><span>Cash</span><b>{money(cash)}</b></div>
           <div><span>Owed on cards and loans</span><b>{money(owed)}</b></div>
         </div>
       )}
 
       {!accounts.length && <div className="card"><span className="sm muted">Nothing linked yet. Tap “Link an account” to start.</span></div>}
-      {GROUPS.map(([label, f]) => {
+      {GROUPS.map(([label, f], gi) => {
         const list = accounts.filter(f);
         if (!list.length) return null;
         return (
-          <section className="card" key={label}>
+          <section className="card" key={label} id={accounts.filter(f).length && GROUPS.findIndex(([, g]) => accounts.some(g)) === gi ? "sec-accounts" : undefined}>
             <h2>{label}</h2>
             <div className="list">
               {list.map((a) => editing === a.id ? (
@@ -113,5 +113,5 @@ function LinkButton({ api, onLinked, onError }) {
     try { const r = await api("/api/plaid/link-token"); setToken(r.link_token); } catch (e) { onError(e.message); }
     setBusy(false);
   }
-  return <button className="btn primary" onClick={start} disabled={busy}>{busy ? "Opening…" : "Link an account"}</button>;
+  return <button className="btn primary" id="linkBtn" onClick={start} disabled={busy}>{busy ? "Opening…" : "Link an account"}</button>;
 }

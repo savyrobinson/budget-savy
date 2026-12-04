@@ -179,3 +179,40 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .pickrow{padding:8px 0;border-top:1px solid var(--line)}
 .list>.pickrow:first-child{border-top:0}
 .linkrow{display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+
+/* ---------- Batch 6: trends, reports, help ---------- */
+:root{--inc:#1F6FA8;--spd:#B86A0B}
+@media (prefers-color-scheme: dark){:root{--inc:#3D93D6;--spd:#C97A22}}
+.apphead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:-6px}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-weight:700;font-size:16px;display:grid;place-items:center;cursor:pointer;padding:0}
+.iconbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sheettop{display:grid;grid-template-columns:36px 1fr 36px;align-items:center}
+.sheettop .grab{grid-column:2}
+.sheettop .iconbtn{grid-column:3;width:32px;height:32px;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;border-radius:9px;padding:9px 4px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-selected=true]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.sw.inc,rect.inc{background:var(--inc);fill:var(--inc)} .sw.spd,rect.spd{background:var(--spd);fill:var(--spd)}
+svg .axis{font-size:9px;fill:var(--muted)}
+.plain{margin:0;padding-left:18px;display:grid;gap:4px}
+.win2{border-color:color-mix(in srgb,var(--good) 35%,var(--line))}
+.wcard{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.card>.top+.wcard{border-top:0}
+.save{font-weight:600;color:var(--good)}
+.crow{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.card>h2+.crow{border-top:0}
+/* Help mode */
+.helpdim{position:fixed;inset:0;z-index:15;background:rgba(10,14,20,.55);pointer-events:none}
+.helpable{position:relative;z-index:16;outline:3px solid var(--accent);outline-offset:2px;border-radius:12px;cursor:help}
+.helpable.helpbg{background:var(--surface)!important}
+nav.tabs.helpable{position:fixed;z-index:21}
+.sheet .sheetdim{position:absolute;left:0;right:0;top:0;z-index:2;background:rgba(10,14,20,.55);pointer-events:none;border-radius:22px 22px 0 0}
+.sheet .helpable{z-index:3}
+.helpbar{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:536px;margin:0 auto;background:var(--fg);color:var(--bg);border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.helptip{position:fixed;z-index:70;left:12px;right:12px;top:max(16px,env(safe-area-inset-top,0px));max-width:536px;margin:0 auto;background:var(--surface);color:var(--fg);border:2px solid var(--accent);border-radius:16px;padding:14px;display:grid;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.helptip .mini{justify-self:end}
+.helpbar.top{top:max(12px,env(safe-area-inset-top,0px));bottom:auto}
+.helptip.bottom{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px))}

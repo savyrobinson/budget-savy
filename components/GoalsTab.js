@@ -16,14 +16,14 @@ export default function GoalsTab({ goals, setGoals, accounts, tx, moves, session
     <>
       <h1>Goals</h1>
 
-      <section className="card">
+      <section className="card" id="sec-savings">
         <div className="top"><h2>Savings goals</h2>{saves.length > 0 && <span className="sm muted">{money(totalSaved)} saved</span>}</div>
         {!saves.length && <span className="sm muted">Split your savings into goals, like an emergency fund or a trip, and track each one.</span>}
         {saves.map((g) => <SavingsGoal key={g.id} g={g} saved={goalSaved(g, moves, tx)} session={session} load={load} flash={flash} setError={setError} onEdit={() => setForm(g)} />)}
         <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
       </section>
 
-      {loans.map((g) => <LoanGoal key={g.id} g={g} accounts={accounts} tx={tx} moves={moves} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
+      {loans.map((g, i) => <LoanGoal key={g.id} first={i === 0} g={g} accounts={accounts} tx={tx} moves={moves} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>
 
       {form && <GoalForm g={form} accounts={accounts} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
@@ -64,7 +64,7 @@ function SavingsGoal({ g, saved, session, load, flash, setError, onEdit }) {
 
 const PRESETS = [0, 25, 50, 100, 200];
 
-function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit }) {
+function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit, first }) {
   const [extra, setExtra] = useState(Number(g.extra) || 0);
   const balance = loanBalance(g, accounts, tx, moves);
   const extras = loanExtras(g, tx, moves);
@@ -81,7 +81,7 @@ function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit }) {
   }
 
   return (
-    <section className="card">
+    <section className="card" id={first ? "sec-loan" : undefined}>
       <div className="top"><h2>Pay off {g.name}</h2><button className="linkbtn" type="button" onClick={onEdit}>Edit</button></div>
       <div className="sumrows">
         <div><span>Balance{g.account_id ? "" : " (you entered)"}</span><b>{money(balance)}</b></div>

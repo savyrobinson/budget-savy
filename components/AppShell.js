@@ -7,6 +7,8 @@ import ActivityTab from "./ActivityTab";
 import AccountsTab from "./AccountsTab";
 import SettingsTab from "./SettingsTab";
 import GoalsTab from "./GoalsTab";
+import TrendsTab from "./TrendsTab";
+import HelpLayer from "./HelpLayer";
 import { matchMoves, rolloversFor } from "@/lib/goals";
 import { matchRepayments, repayPatches } from "@/lib/payback";
 import CategorySetup from "./CategorySetup";
@@ -22,7 +24,7 @@ const TABS = [
   ["activity", "Activity"],
   ["accounts", "Accounts"],
   ["goals", "Goals"],
-  ["settings", "Settings"],
+  ["trends", "Trends"],
 ];
 
 // Reads every row of a table in pages (Supabase returns at most 1,000 at a time).
@@ -46,6 +48,8 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
   const [settings, setSettings] = useState({});
   const [rules, setRules] = useState([]);
   const [ruleOffer, setRuleOffer] = useState(null); // {merchant, category_id}
+  const [help, setHelp] = useState(false);
+  const [trendsView, setTrendsView] = useState({ view: "month" });
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [openTx, setOpenTx] = useState(null);   // id of the purchase being reviewed
@@ -192,9 +196,19 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
   return (
     <>
       <main className="wrap withnav">
-        {plaidEnv === "sandbox" && <div className="banner sm">Test mode: bank data is fake (Plaid Sandbox).</div>}
+        <div className="apphead">
+          {plaidEnv === "sandbox" ? <span className="tag">Test mode · fake bank data</span> : <span />}
+          <div className="btns">
+            <button type="button" className="iconbtn" id="helpBtn" aria-label="Help: learn how this page works" onClick={() => setHelp(true)}>?</button>
+            <button type="button" className="iconbtn" id="gearBtn" aria-label="Settings" aria-pressed={tab === "settings"} onClick={() => { setTab(tab === "settings" ? "budget" : "settings"); window.scrollTo(0, 0); }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+            </button>
+          </div>
+        </div>
         {error && <div className="err">{error}</div>}
-        {tab === "budget" && <BudgetTab {...ctx} reviewCount={reviewCount} goActivity={() => setTab("activity")} />}
+        {tab === "budget" && <BudgetTab {...ctx} reviewCount={reviewCount} goActivity={() => setTab("activity")}
+          goReport={(key) => { setTrendsView({ view: "reports", reportKey: key }); setTab("trends"); window.scrollTo(0, 0); }} />}
+        {tab === "trends" && <TrendsTab {...ctx} key={JSON.stringify(trendsView)} view={trendsView.view} reportKey={trendsView.reportKey} />}
         {tab === "activity" && <ActivityTab {...ctx} />}
         {tab === "accounts" && <AccountsTab {...ctx} />}
         {tab === "goals" && <GoalsTab {...ctx} />}
@@ -203,13 +217,14 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
 
       <nav className="tabs" aria-label="Pages">
         {TABS.map(([id, label]) => (
-          <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>
+          <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); if (id === "trends") setTrendsView({ view: "month" }); window.scrollTo(0, 0); }}>
             {label}{id === "activity" && reviewCount > 0 && <span className="badge">{reviewCount}</span>}
           </button>
         ))}
       </nav>
 
-      {current && <TxSheet {...ctx} t={current} onClose={() => setOpenTx(null)} />}
+      {current && <TxSheet {...ctx} t={current} onClose={() => setOpenTx(null)} onHelp={() => setHelp(true)} />}
+      <HelpLayer on={help} setOn={setHelp} tab={tab} sheetOpen={!!current} />
       {addOpen && <AddSheet {...ctx} edit={addOpen.edit} onClose={() => setAddOpen(null)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
       {ruleOffer && !current && (

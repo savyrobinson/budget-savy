@@ -75,7 +75,7 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
       </div>
 
       {!search && (review.length ? (
-        <section className="card">
+        <section className="card" id="sec-review">
           <div className="top"><h2>To review</h2><span className="sm muted">{review.length} left</span></div>
           <div className="list">
             {review.map((t) => {
@@ -95,11 +95,11 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
               );
             })}
           </div>
-          {withSuggestion.length > 1 && <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={approveAll}>Approve all {withSuggestion.length} suggestions</button>}
+          {withSuggestion.length > 1 && <button type="button" className="linkbtn" id="approveAll" style={{ justifySelf: "start" }} onClick={approveAll}>Approve all {withSuggestion.length} suggestions</button>}
         </section>
       ) : <div className="win">All caught up. Every purchase this month has been reviewed.</div>)}
 
-      <section className="card">
+      <section className="card" id="sec-history">
         <h2>{search ? `${history.length} result${history.length === 1 ? "" : "s"}` : "Reviewed"}</h2>
         {!history.length && <span className="sm muted">{search ? `Nothing matches “${q}”.` : "Nothing here yet."}</span>}
         {Object.entries(byDay).map(([d, list]) => (

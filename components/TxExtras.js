@@ -7,7 +7,7 @@ import { r2 } from "@/lib/budget";
 export function OweBox({ on, setOn, who, setWho, amt, setAmt, total }) {
   const share = Number(amt);
   return (
-    <div className="optbox">
+    <div className="optbox" id="oweBox">
       <label className="checkrow"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
         <span><b>Someone&apos;s paying me back</b><small className="muted"> Only your share counts in your budget</small></span></label>
       {on && (
@@ -29,7 +29,7 @@ export function OweBox({ on, setOn, who, setWho, amt, setAmt, total }) {
 
 export function WorkBox({ on, setOn }) {
   return (
-    <div className="optbox">
+    <div className="optbox" id="workBox">
       <label className="checkrow"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
         <span><b>Work expense</b><small className="muted"> I&apos;ll be reimbursed, so it won&apos;t count against my budget</small></span></label>
     </div>

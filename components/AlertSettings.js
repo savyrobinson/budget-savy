@@ -44,7 +44,7 @@ export function NotificationSettings({ api, session, flash, setError }) {
   }
 
   return (
-    <section className="card">
+    <section className="card" id="sec-notif">
       <h2>Notifications</h2>
       {state === "notinstalled" && <span className="sm muted">Open Budget Savy from its Home Screen icon (not in Safari) to turn on notifications.</span>}
       {state === "unsupported" && <span className="sm muted">This phone can&apos;t get notifications from web apps. iPhones need iOS 16.4 or newer.</span>}
@@ -81,7 +81,7 @@ export function LockSetting({ session, flash, setError }) {
   }
 
   return (
-    <section className="card">
+    <section className="card" id="sec-lock">
       <h2>Face ID lock</h2>
       {supported === false && <span className="sm muted">Face ID isn&apos;t available here. Open the app from your iPhone&apos;s Home Screen.</span>}
       {supported && (

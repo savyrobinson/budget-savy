@@ -6,7 +6,7 @@ import { money, shortDate } from "@/lib/format";
 // (orange = still due, green = paid), and the next few bills underneath.
 export default function BillsCalendar({ items, month }) {
   if (!items.length) return (
-    <section className="card">
+    <section className="card" id="sec-cal">
       <h2>Upcoming bills</h2>
       <span className="sm muted">Add due dates to your bills in Settings to see them here.</span>
     </section>
@@ -20,7 +20,7 @@ export default function BillsCalendar({ items, month }) {
   const upcoming = items.filter((i) => !i.done).slice(0, 4);
 
   return (
-    <section className="card">
+    <section className="card" id="sec-cal">
       <div className="top"><h2>Upcoming bills</h2><span className="sm muted">{items.filter((i) => i.done).length} of {items.length} done</span></div>
       <div className="cal" aria-hidden="true">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <div className="calh" key={i}>{d}</div>)}

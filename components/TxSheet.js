@@ -12,7 +12,7 @@ import { isFundBill, fundRole, hasParts, partOf } from "@/lib/bills";
 import { supabase as sb } from "@/lib/supabaseBrowser";
 
 // The purchase screen: pick a category, add a note, approve.
-export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [], settings = {}, setSettings, session, api, offerRule, scanReady }) {
+export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [], settings = {}, setSettings, session, api, offerRule, scanReady, onHelp }) {
   const isSplit0 = effectiveCategory(t, cats) === SPLIT;
   // Main category: for a split, the one that got the rest (or the biggest share).
   const [sel, setSel] = useState(() => isSplit0 ? (t.lines?.main || [...t.splits].sort((a, b) => b.amount - a.amount)[0]?.category_id)
@@ -203,7 +203,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
     <>
       <div className="scrim" onClick={onClose} />
       <section className="sheet" role="dialog" aria-modal="true" aria-label="Purchase">
-        <div className="grab" />
+        <div className="sheettop"><div className="grab" /><button type="button" className="iconbtn" aria-label="Help: learn how this works" onClick={onHelp}>?</button></div>
         <div>
           <div className="amtbig">{t.amount < 0 ? "+" : ""}{money(Math.abs(t.amount))}</div>
           <div className="muted">{isReturn ? "Return · " : ""}{t.merchant || t.description}</div>
@@ -235,9 +235,9 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
 
         {canSplit && t.amount > 0 && (
           <div className="btns">
-            {!split && <button type="button" className="mini" onClick={() => { setSplit(true); if (!lines.length) setLines([{ name: "", price: "", category_id: null, taxed: false }]); }}>Split across categories</button>}
+            {!split && <button type="button" className="mini" id="splitBtn" onClick={() => { setSplit(true); if (!lines.length) setLines([{ name: "", price: "", category_id: null, taxed: false }]); }}>Split across categories</button>}
             {split && <button type="button" className="mini" onClick={() => { setSplit(false); setFromReceipt(false); }}>Don&apos;t split</button>}
-            {scanReady && <button type="button" className="mini" disabled={!!busy} onClick={() => { scanAfterPick.current = true; fileRef.current?.click(); }}>Scan receipt</button>}
+            {scanReady && <button type="button" className="mini" id="scanBtn" disabled={!!busy} onClick={() => { scanAfterPick.current = true; fileRef.current?.click(); }}>Scan receipt</button>}
           </div>
         )}
         {busy && <div className="reading"><i />{busy}</div>}

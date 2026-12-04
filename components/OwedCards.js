@@ -21,7 +21,7 @@ export function OwedCard({ tx, saveTx, settings, flash, openTx }) {
     flash(kind === "cash" ? `Marked paid by ${t.iou.who}` : `Covered. ${money(t.iou.amount)} now counts in ${"your budget"}`);
   }
   return (
-    <section className="card">
+    <section className="card" id="sec-owed">
       <div className="top"><h2>Owed to you</h2><span className="sm muted">{money(total)}</span></div>
       {list.map((t) => {
         const late = daysSince(t.iou.since || t.date) >= days;
@@ -51,7 +51,7 @@ export function WorkCard({ tx, saveTx, settings, flash, openTx }) {
   const days = settings.work_days || 30;
   const total = r2(list.reduce((s, t) => s + t.amount, 0));
   return (
-    <section className="card">
+    <section className="card" id="sec-work">
       <div className="top"><h2>Waiting on reimbursement</h2><span className="sm muted">{money(total)}</span></div>
       {list.map((t) => {
         const late = daysSince(t.date) >= days;

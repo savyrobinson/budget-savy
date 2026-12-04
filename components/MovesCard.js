@@ -38,7 +38,7 @@ export default function MovesCard({ moves, goals, waitDays = 3, session, load, f
   }
 
   return (
-    <section className="card">
+    <section className="card" id="sec-moves">
       <h2>Planned money moves</h2>
       {waiting.map((m) => {
         const late = daysWaiting(m) >= waitDays;

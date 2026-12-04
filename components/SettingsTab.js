@@ -45,7 +45,7 @@ export default function SettingsTab(props) {
       <NotificationSettings api={api} session={session} flash={flash} setError={setError} />
       <LockSetting session={session} flash={flash} setError={setError} />
       <h2 style={{ marginTop: 8 }}>Budget</h2>
-      <div className="card sumrows">
+      <div className="card sumrows" id="sec-budget">
         <div><span>Income</span><b>{money(total("income"))}</b></div>
         <div><span>Bills</span><b>{money(total("bills"))}</b></div>
         <div><span>Everyday spending</span><b>{money(total("everyday"))}</b></div>

@@ -4,7 +4,7 @@ A personal budgeting app for iPhone. It links your bank, cards and loans through
 
 Each person runs **their own copy**. Your data stays in your own accounts and nobody else can see it.
 
-> Current version: budget with pace, review and approve, purchases added by hand, notifications and reminders, Face ID lock, bills (due dates, autopay, calendar, parts, yearly-bill funds), goals (savings, loan payoff, leftovers, planned money moves), split purchases with sales tax, receipt photos and optional scanning, merchant rules, pay-me-back, work expenses and paycheck extras. Reports are being added.
+> Current version: budget with pace, review and approve, purchases added by hand, notifications and reminders, Face ID lock, bills (due dates, autopay, calendar, parts, yearly-bill funds), goals (savings, loan payoff, leftovers, planned money moves), split purchases with sales tax, receipt photos and optional scanning, merchant rules, pay-me-back, work expenses, paycheck extras, trends and monthly/yearly spending reports, and Help mode.
 
 ## Set up your own copy
 
