@@ -40,7 +40,7 @@ export default function BudgetTab(props) {
         <button type="button" className="row" key={t.id} onClick={() => openTx(t.id)}>
           <div className="name">{t.merchant || t.description}</div>
           <div className={`amt ${t.amount < 0 ? "in" : ""}`}>{t.amount < 0 ? "+" : ""}{money(Math.abs(t.share ?? t.amount))}</div>
-          <div className="sub">{shortDate(t.date)}{t.share != null ? ` · part of ${money(Math.abs(t.amount))}` : ""}{t.note ? ` · “${t.note}”` : ""}{t.pending ? " · Pending" : ""}</div>
+          <div className="sub">{shortDate(t.date)}{t.share != null ? ` · part of ${money(Math.abs(t.amount))}` : ""}{t.splitItems?.length ? ` · ${t.splitItems.join(", ")}` : t.note && (t.share == null || t.splitMain) ? ` · “${t.note}”` : ""}{t.pending ? " · Pending" : ""}</div>
         </button>
       )) : <div className="sub muted">Nothing yet this month.</div>}
     </div>

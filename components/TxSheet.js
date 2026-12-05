@@ -63,7 +63,13 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
   }, [onClose]);
 
   const cat = cats.find((c) => c.id === sel);
-  const noteMissing = cat?.note_required && !note.trim();
+  // Split: items in a note-required category (like Miscellaneous) need a name; the
+  // purchase note is only needed if the rest of it goes to that category.
+  const needsName = (l) => Number(l.price) && cats.find((c) => c.id === l.category_id)?.note_required && !(l.name || "").trim();
+  const unnamed = split ? lines.filter(needsName) : [];
+  const noteMissing = split
+    ? unnamed.length > 0 || (cat?.note_required && (result?.rest ?? 0) > 0.004 && !note.trim())
+    : cat?.note_required && !note.trim();
   const acct = accounts.find((a) => a.id === t.account_id);
   const where = t.manual ? `${t.paid_with || "Cash"} · added by you` : acct ? `${acct.nickname || acct.name} ••${acct.mask}` : "";
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
@@ -307,7 +313,9 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
 
         <label className="fieldlbl" htmlFor="note">What was this for?</label>
         <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Groceries for the week, birthday gift for Mom" />
-        {noteMissing && <div className="sm warn">{cat.name} purchases need a note so you know later what they were.</div>}
+        {noteMissing && <div className="sm warn">{split
+          ? unnamed.length ? `Give each ${cats.find((c) => c.id === unnamed[0].category_id)?.name} item a name so you know later what it was.` : `The rest of this purchase goes to ${cat.name}, so add a note about it.`
+          : `${cat.name} purchases need a note so you know later what they were.`}</div>}
 
         <div className="receipt">
           {photo ? <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt="Receipt" /></a> : null}

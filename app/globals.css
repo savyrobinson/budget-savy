@@ -220,3 +220,4 @@ nav.tabs.helpable{position:fixed;z-index:21}
 /* ---------- Batch 7 ---------- */
 .settop{position:sticky;top:0;z-index:12;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;margin-top:calc(-8px - env(safe-area-inset-top,0px));background:var(--bg)}
 .donebtn{padding:9px 18px}
+input.needname{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--bg))}

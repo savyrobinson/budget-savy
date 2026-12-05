@@ -16,7 +16,7 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
       {lines.map((l, i) => (
         <div className="sline" key={i}>
           <div className="slrow">
-            <input type="text" maxLength={60} placeholder="Item (optional)" value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} aria-label="Item" />
+            <input type="text" maxLength={60} placeholder={cats.find((c) => c.id === l.category_id)?.note_required ? "What is it? (required)" : "Item (optional)"} className={cats.find((c) => c.id === l.category_id)?.note_required && !(l.name || "").trim() && Number(l.price) ? "needname" : ""} value={l.name || ""} onChange={(e) => set(i, { name: e.target.value })} aria-label="Item" />
             <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" step="0.01" placeholder="0.00" value={l.price ?? ""}
               onChange={(e) => set(i, { price: e.target.value === "" ? "" : Number(e.target.value), qty: 1, unit_price: null, ...(l.tax != null ? { tax: null } : {}) })} aria-label="Price" /></div>
           </div>
