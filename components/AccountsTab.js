@@ -110,7 +110,12 @@ function LinkButton({ api, onLinked, onError }) {
   useEffect(() => { if (token && ready) open(); }, [token, ready, open]);
   async function start() {
     setBusy(true); onError("");
-    try { const r = await api("/api/plaid/link-token"); setToken(r.link_token); } catch (e) { onError(e.message); }
+    try {
+      const r = await api("/api/plaid/link-token");
+      // Kept for a bank that signs you in on its own site and sends you back to /oauth.
+      try { localStorage.setItem("bs-link-token", r.link_token); } catch (_) {}
+      setToken(r.link_token);
+    } catch (e) { onError(e.message); }
     setBusy(false);
   }
   return <button className="btn primary" id="linkBtn" onClick={start} disabled={busy}>{busy ? "Opening…" : "Link an account"}</button>;

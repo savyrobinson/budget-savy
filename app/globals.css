@@ -216,3 +216,7 @@ nav.tabs.helpable{position:fixed;z-index:21}
 .helptip .mini{justify-self:end}
 .helpbar.top{top:max(12px,env(safe-area-inset-top,0px));bottom:auto}
 .helptip.bottom{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+
+/* ---------- Batch 7 ---------- */
+.settop{position:sticky;top:0;z-index:12;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;margin-top:calc(-8px - env(safe-area-inset-top,0px));background:var(--bg)}
+.donebtn{padding:9px 18px}

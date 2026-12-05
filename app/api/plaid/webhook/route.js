@@ -1,14 +1,18 @@
-// Plaid calls this when there are new transactions. We look up the login it's
-// about and sync it. (A fake call can only trigger a harmless extra sync, since
-// the data always comes from Plaid using our own stored key.)
+// Plaid calls this when there are new transactions. We check that it really came
+// from Plaid, look up the bank login it's about, and sync it.
 import { admin } from "@/lib/supabaseAdmin";
 import { syncItem } from "@/lib/sync";
+import { verifyPlaidWebhook } from "@/lib/webhookVerify";
 
 export const maxDuration = 60;
 
 export async function POST(req) {
+  const raw = await req.text();
+  let verified = false;
+  try { verified = await verifyPlaidWebhook(raw, req.headers.get("plaid-verification")); } catch (err) { console.error("Webhook check failed", err?.message); }
+  if (!verified) return Response.json({ error: "Not verified" }, { status: 401 });
   let body = {};
-  try { body = await req.json(); } catch (_) {}
+  try { body = JSON.parse(raw); } catch (_) {}
   const { webhook_type, webhook_code, item_id } = body;
   if (webhook_type === "TRANSACTIONS" && item_id &&
       ["SYNC_UPDATES_AVAILABLE", "INITIAL_UPDATE", "HISTORICAL_UPDATE", "DEFAULT_UPDATE"].includes(webhook_code)) {

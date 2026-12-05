@@ -6,7 +6,7 @@ import { isFundBill, hasParts } from "@/lib/bills";
 import { money } from "@/lib/format";
 import { NotificationSettings, LockSetting } from "./AlertSettings";
 import BillSettings from "./BillSettings";
-import { ReceiptSettings, RulesSettings, ReminderDays } from "./ExtrasSettings";
+import { ReceiptSettings, RulesSettings, ReminderDays, StartFresh } from "./ExtrasSettings";
 
 export default function SettingsTab(props) {
   const { cats, setCats, load, session, flash, setError, api, tx } = props;
@@ -41,7 +41,10 @@ export default function SettingsTab(props) {
 
   return (
     <>
-      <h1>Settings</h1>
+      <div className="settop">
+        <h1>Settings</h1>
+        <button type="button" className="btn primary donebtn" onClick={props.closeSettings}>Done</button>
+      </div>
       <NotificationSettings api={api} session={session} flash={flash} setError={setError} />
       <LockSetting session={session} flash={flash} setError={setError} />
       <h2 style={{ marginTop: 8 }}>Budget</h2>
@@ -96,6 +99,7 @@ export default function SettingsTab(props) {
       <ReceiptSettings {...props} />
       <RulesSettings {...props} />
       <ReminderDays {...props} />
+      <StartFresh {...props} />
 
       <section className="card">
         <h2>Account</h2>

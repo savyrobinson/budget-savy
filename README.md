@@ -57,9 +57,11 @@ Tap **Link an account**, pick any bank, and sign in with **user_good** / **pass_
 
 ### 7. Switch to your real accounts
 
-1. In Plaid, request Production access (free Trial plan).
-2. In Vercel, change `PLAID_SECRET` to your **Production** secret and `PLAID_ENV` to `production`, then redeploy.
-3. Link your real accounts in the app.
+1. In the Plaid Dashboard, get access to real data (the free **Trial plan**: real data, up to 10 bank connections). Wait until it's approved.
+2. In the Plaid Dashboard → **Developers → API → Allowed redirect URIs**, add your app's link followed by `/oauth`, for example `https://budget-savy.vercel.app/oauth`. Big banks like Chase sign you in on their own site and send you back there.
+3. In the app: **Settings → Start fresh with real accounts → Clear test data**. This removes the fake bank data but keeps your budget, bills and goals.
+4. In Vercel → **Settings → Environment Variables**: set `PLAID_ENV` to `production`, replace `PLAID_SECRET` with your **Production** secret, and add `PLAID_REDIRECT_URI` with the same `/oauth` address from step 2. Then **Deployments → ⋯ → Redeploy**.
+5. Reopen the app and link your real accounts (Accounts → **Link an account**). Each bank login counts once toward the 10, so link each one once and leave it connected.
 
 ## Receipt scanning (optional)
 

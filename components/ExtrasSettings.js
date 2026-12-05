@@ -83,3 +83,31 @@ export function ReminderDays({ settings, setSettings, session, setError }) {
     </section>
   );
 }
+
+// One-time step before linking real accounts.
+export function StartFresh({ api, load, flash, setError, plaidEnv }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true); setError("");
+    try { await api("/api/admin/clear-test-data", { confirm: text.trim().toUpperCase() }); await load(); flash("Test data cleared"); setOpen(false); setText(""); }
+    catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+  return (
+    <section className="card" id="sec-fresh">
+      <h2>Start fresh with real accounts</h2>
+      <span className="sm muted">Removes all bank data and connections (the fake test bank), leftover decisions, merchant rules and receipt photos.
+        Keeps your categories and amounts, bills, goals and settings. Do this once, right before linking your real accounts.</span>
+      {plaidEnv !== "sandbox" && <span className="sm warn">You&apos;re on real accounts now. This would also disconnect them.</span>}
+      {!open ? <button type="button" className="btn" onClick={() => setOpen(true)}>Clear test data…</button> : (
+        <div className="field"><label htmlFor="clearTxt">Type CLEAR to confirm</label>
+          <input id="clearTxt" type="text" value={text} onChange={(e) => setText(e.target.value)} autoCapitalize="characters" />
+          <div className="btns"><button type="button" className="btn primary" disabled={busy || text.trim().toUpperCase() !== "CLEAR"} onClick={go}>{busy ? "Clearing…" : "Clear test data"}</button>
+            <button type="button" className="btn" onClick={() => { setOpen(false); setText(""); }}>Cancel</button></div>
+        </div>
+      )}
+    </section>
+  );
+}

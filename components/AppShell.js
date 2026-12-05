@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { shiftMonth, thisMonth, needsReview } from "@/lib/budget";
 import BudgetTab from "./BudgetTab";
@@ -49,6 +49,8 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
   const [rules, setRules] = useState([]);
   const [ruleOffer, setRuleOffer] = useState(null); // {merchant, category_id}
   const [help, setHelp] = useState(false);
+  const lastTab = useRef("budget");
+  useEffect(() => { if (tab !== "settings") lastTab.current = tab; }, [tab]);
   const [trendsView, setTrendsView] = useState({ view: "month" });
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -200,7 +202,7 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
           {plaidEnv === "sandbox" ? <span className="tag">Test mode · fake bank data</span> : <span />}
           <div className="btns">
             <button type="button" className="iconbtn" id="helpBtn" aria-label="Help: learn how this page works" onClick={() => setHelp(true)}>?</button>
-            <button type="button" className="iconbtn" id="gearBtn" aria-label="Settings" aria-pressed={tab === "settings"} onClick={() => { setTab(tab === "settings" ? "budget" : "settings"); window.scrollTo(0, 0); }}>
+            <button type="button" className="iconbtn" id="gearBtn" aria-label="Settings" aria-pressed={tab === "settings"} onClick={() => { setTab(tab === "settings" ? lastTab.current || "budget" : "settings"); window.scrollTo(0, 0); }}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
             </button>
           </div>
@@ -212,7 +214,7 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
         {tab === "activity" && <ActivityTab {...ctx} />}
         {tab === "accounts" && <AccountsTab {...ctx} />}
         {tab === "goals" && <GoalsTab {...ctx} />}
-        {tab === "settings" && <SettingsTab {...ctx} />}
+        {tab === "settings" && <SettingsTab {...ctx} closeSettings={() => { setTab(lastTab.current || "budget"); window.scrollTo(0, 0); }} />}
       </main>
 
       <nav className="tabs" aria-label="Pages">

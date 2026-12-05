@@ -267,3 +267,16 @@ alter table public.transactions add column if not exists extra_kind    text;    
 alter table public.user_settings add column if not exists iou_days  integer not null default 14;
 alter table public.user_settings add column if not exists work_days integer not null default 30;
 alter table public.user_settings add column if not exists pay_type  text    not null default 'salary';  -- salary | hourly
+
+-- Go-live (also in updates/009-go-live.sql)
+-- Bank sign-ins that leave the app (Chase and other big banks) come back to /oauth.
+-- The server remembers the connection you started so it can finish it there. Server only.
+create table if not exists public.link_sessions (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  link_token text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.link_sessions enable row level security;
+revoke all on public.link_sessions from anon, authenticated;
+grant all on public.link_sessions to service_role;
