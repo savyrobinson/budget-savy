@@ -107,6 +107,15 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
     } catch (e) { setError(e.message); }
     scanAfterPick.current = false; setBusy("");
   }
+  // Scan the photo that's already attached (no need to take it again).
+  async function scanSaved() {
+    setError(""); setBusy("Reading receipt…");
+    try {
+      const blob = await (await fetch(photo)).blob();
+      const { base64 } = await shrink(blob);
+      await scan(base64);
+    } catch (e) { setError("Couldn't open the saved photo. Tap Replace receipt photo and choose it again."); setBusy(""); }
+  }
   async function scan(base64) {
     setBusy("Reading receipt…"); setScanNote("");
     try {
@@ -256,7 +265,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
           <div className="btns">
             {!split && <button type="button" className="mini" id="splitBtn" onClick={() => { setSplit(true); if (!lines.length) setLines([{ name: "", price: "", category_id: null, taxed: false }]); }}>Split across categories</button>}
             {split && <button type="button" className="mini" onClick={() => { setSplit(false); setFromReceipt(false); }}>Don&apos;t split</button>}
-            {scanReady && <button type="button" className="mini" id="scanBtn" disabled={!!busy} onClick={() => { scanAfterPick.current = true; fileRef.current?.click(); }}>Scan receipt</button>}
+            {scanReady && <button type="button" className="mini" id="scanBtn" disabled={!!busy} onClick={() => { if (photo) return scanSaved(); scanAfterPick.current = true; fileRef.current?.click(); }}>{photo ? "Scan this receipt" : "Scan receipt"}</button>}
           </div>
         )}
         {busy && <div className="reading"><i />{busy}</div>}
