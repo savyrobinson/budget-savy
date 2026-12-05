@@ -244,7 +244,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
           <div className="sm muted">{dayLabel(t.date)} · {where}{t.pending ? " · Pending" : ""}</div>
         </div>
 
-        {!(outgoing && work) && !special && (<>
+        {!(outgoing && work) && !special && !split && (<>
         <div className="fieldlbl">{split ? "Main category (gets the rest)" : !t.reviewed && sel && !t.category ? "Category (suggested)" : isReturn ? "Which category gets this money back?" : "Category"}</div>
         <div className="chips">
           {order.map((g) => {
@@ -276,7 +276,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
         )}
         {busy && <div className="reading"><i />{busy}</div>}
         {scanNote && <div className="sm muted">{scanNote}</div>}
-        {split && <SplitEditor lines={lines} setLines={editLines} receiptRate={receiptRate} cats={cats} rate={rate} setRate={setRate} makeStd={makeStd} setMakeStd={setMakeStd}
+        {split && <SplitEditor lines={lines} setLines={editLines} receiptRate={receiptRate} restCat={sel} setRestCat={setSel} cats={cats} rate={rate} setRate={setRate} makeStd={makeStd} setMakeStd={setMakeStd}
           stdRate={settings.tax_rate ?? null} result={result} fromReceipt={fromReceipt} />}
 
         {sel === TRANSFER && goals.length > 0 && t.amount > 0 && (
@@ -314,7 +314,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
         <label className="fieldlbl" htmlFor="note">What was this for?</label>
         <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Groceries for the week, birthday gift for Mom" />
         {noteMissing && <div className="sm warn">{split
-          ? unnamed.length ? `Give each ${cats.find((c) => c.id === unnamed[0].category_id)?.name} item a name so you know later what it was.` : `The rest of this purchase goes to ${cat.name}, so add a note about it.`
+          ? unnamed.length ? `Give each ${cats.find((c) => c.id === unnamed[0].category_id)?.name} item a name so you know later what it was.` : `The rest of this purchase goes to ${cat.name}, so add a note below about what it was.`
           : `${cat.name} purchases need a note so you know later what they were.`}</div>}
 
         <div className="receipt">

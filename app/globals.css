@@ -221,3 +221,6 @@ nav.tabs.helpable{position:fixed;z-index:21}
 .settop{position:sticky;top:0;z-index:12;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;margin-top:calc(-8px - env(safe-area-inset-top,0px));background:var(--bg)}
 .donebtn{padding:9px 18px}
 input.needname{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--bg))}
+.restline{background:color-mix(in srgb,var(--sunk) 60%,var(--surface))}
+.totrow{border-top:1px solid var(--line);padding-top:6px;font-weight:600}
+.totrow span{color:var(--fg)!important}

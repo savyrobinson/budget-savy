@@ -3,7 +3,8 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { payoff, payoffDate, loanPayments, goalSaved } from "@/lib/goals";
 import { shortDate } from "@/lib/format";
-import { thisMonth, todayStr, r2 } from "@/lib/budget";
+import { thisMonth, todayStr, r2, monthSummary } from "@/lib/budget";
+import { isFundBill } from "@/lib/bills";
 import { money } from "@/lib/format";
 
 export default function GoalsTab({ goals, setGoals, accounts, tx, moves, cats, session, load, flash, setError }) {
@@ -11,10 +12,25 @@ export default function GoalsTab({ goals, setGoals, accounts, tx, moves, cats, s
   const loans = goals.filter((g) => g.kind === "loan");
   const saves = goals.filter((g) => g.kind === "savings");
   const totalSaved = r2(saves.reduce((s, g) => s + goalSaved(g, moves, tx), 0));
+  // Yearly / 6-month bill funds (like car insurance), from this month's budget math
+  const funds = monthSummary(tx, cats || [], thisMonth()).groups.bills.filter(isFundBill);
+  const fundTotal = r2(funds.reduce((s, c) => s + c.fund.saved, 0));
 
   return (
     <>
       <h1>Goals</h1>
+
+      {(saves.length > 0 || funds.length > 0) && (
+        <section className="card" id="sec-savetotal">
+          <h2>Set aside in savings</h2>
+          <div className="sumrows">
+            {saves.map((g) => <div key={g.id}><span>{g.name}</span><b>{money(goalSaved(g, moves, tx))}</b></div>)}
+            {funds.map((c) => <div key={c.id}><span>{c.name} fund</span><b>{money(c.fund.saved)}</b></div>)}
+            <div className="totrow"><span>Total</span><b>{money(r2(totalSaved + fundTotal))}</b></div>
+          </div>
+          <span className="sm muted">Your savings account holds it all; this is how it&apos;s divided up.</span>
+        </section>
+      )}
 
       <section className="card" id="sec-savings">
         <div className="top"><h2>Savings goals</h2>{saves.length > 0 && <span className="sm muted">{money(totalSaved)} saved</span>}</div>
@@ -22,6 +38,24 @@ export default function GoalsTab({ goals, setGoals, accounts, tx, moves, cats, s
         {saves.map((g) => <SavingsGoal key={g.id} g={g} saved={goalSaved(g, moves, tx)} session={session} load={load} flash={flash} setError={setError} onEdit={() => setForm(g)} />)}
         <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
       </section>
+
+      {funds.length > 0 && (
+        <section className="card" id="sec-billfunds">
+          <h2>Bill funds</h2>
+          {funds.map((c) => {
+            const f = c.fund, pct = f.amount ? Math.min(1, f.saved / f.amount) : 0;
+            return (
+              <div className="fund" key={c.id}>
+                <div className="top"><b>{c.name}</b><span className="num">{money(f.saved)} <small className="muted">of {money(f.amount, 0)}</small></span></div>
+                <span className="bar sm" aria-hidden="true" style={{ display: "block" }}><i style={{ width: `${pct * 100}%` }} /></span>
+                <span className="sm muted">{f.ready ? `Ready for the bill${f.due ? ` due ${new Date(f.due + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}.`
+                  : `${money(c.budget)} this month · ${f.monthsLeft} month${f.monthsLeft === 1 ? "" : "s"} until it's due${f.due ? ` (${new Date(f.due + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : ""}.`}</span>
+              </div>
+            );
+          })}
+          <span className="sm muted">Set up in Settings → your bill → How often. Set-asides count when you mark a transfer as money set aside for the bill.</span>
+        </section>
+      )}
 
       {loans.map((g, i) => <LoanGoal key={g.id} first={i === 0} g={g} accounts={accounts} tx={tx} moves={moves} cats={cats} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>

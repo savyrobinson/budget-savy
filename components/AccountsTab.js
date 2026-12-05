@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { usePlaidLink } from "react-plaid-link";
 import { supabase } from "@/lib/supabaseBrowser";
 import { money, shortDate } from "@/lib/format";
-import { loanBalance } from "@/lib/goals";
+import { loanBalance, goalSaved } from "@/lib/goals";
+import { monthSummary, thisMonth } from "@/lib/budget";
+import { isFundBill } from "@/lib/bills";
 import { todayStr } from "@/lib/budget";
 
 const GROUPS = [
@@ -50,6 +52,8 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
   const all = [...accounts, ...manual, ...loanGoals];
   const cash = all.filter((a) => a.type === "depository").reduce((s, a) => s + (Number(a.current_balance) || 0), 0);
   const owed = all.filter((a) => a.type === "credit" || a.type === "loan").reduce((s, a) => s + (Number(a.current_balance) || 0), 0);
+  const setAside = goals.filter((g) => g.kind === "savings").reduce((s, g) => s + goalSaved(g, moves, tx), 0)
+    + monthSummary(tx, cats, thisMonth()).groups.bills.filter(isFundBill).reduce((s, c) => s + c.fund.saved, 0);
 
   async function saveManual(m) {
     const b = Math.round(parseFloat(mBal) * 100) / 100;
@@ -85,6 +89,7 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
         <div className="card sumrows" id="sec-totals">
           <div><span>Cash</span><b>{money(cash)}</b></div>
           <div><span>Owed on cards and loans</span><b>{money(owed)}</b></div>
+          {setAside > 0 && <div><span>Of your cash, set aside for goals and bill funds</span><b>{money(setAside)}</b></div>}
         </div>
       )}
 

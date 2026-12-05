@@ -5,14 +5,26 @@ import { money } from "@/lib/format";
 
 // The items in a split purchase. Manual splits list only the exceptions; the
 // main category gets the rest. Scanned receipts list every item.
-export default function SplitEditor({ lines, setLines, cats, rate, setRate, makeStd, setMakeStd, stdRate, result, fromReceipt, receiptRate }) {
+export default function SplitEditor({ lines, setLines, cats, rate, setRate, makeStd, setMakeStd, stdRate, result, fromReceipt, receiptRate, restCat, setRestCat }) {
   const set = (i, patch) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const needsRate = lines.some((l) => l.taxed); // any taxed item: show the rate for this purchase
   const spendCats = cats.filter((c) => c.grp !== "income");
 
   return (
     <div className="split">
-      <div className="fieldlbl">{fromReceipt ? "Items on the receipt" : "Items that go somewhere else"}</div>
+      <div className="field">
+        <label htmlFor="allCat">Put everything in</label>
+        <select id="allCat" value="" onChange={(e) => { const v = e.target.value; if (!v) return; setLines(lines.map((l) => ({ ...l, category_id: v }))); setRestCat(v); }}>
+          <option value="">Choose a category for all items…</option>
+          {GROUPS.filter((g) => g.id !== "income").map((g) => (
+            <optgroup key={g.id} label={g.label}>
+              {spendCats.filter((c) => c.grp === g.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <span className="sm muted">Sets every item at once. Then change just the ones that belong somewhere else.</span>
+      </div>
+      <div className="fieldlbl">{fromReceipt ? "Items on the receipt" : "Items"}</div>
       {lines.map((l, i) => (
         <div className="sline" key={i}>
           <div className="slrow">
@@ -42,6 +54,21 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
         </div>
       ))}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setLines([...lines, { name: "", price: "", category_id: null, taxed: false }])}>+ Add item</button>
+
+      {result && result.rest > 0.004 && (
+        <div className="sline restline">
+          <div className="slrow"><b>Rest of the purchase</b><b className="num">{money(result.rest)}</b></div>
+          <select value={restCat || ""} onChange={(e) => setRestCat(e.target.value || null)} aria-label="Category for the rest">
+            <option value="">Category for the rest…</option>
+            {GROUPS.filter((g) => g.id !== "income").map((g) => (
+              <optgroup key={g.id} label={g.label}>
+                {spendCats.filter((c) => c.grp === g.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <span className="sm muted">Whatever the items above don&apos;t cover.</span>
+        </div>
+      )}
 
       {needsRate && (
         <div className="field">

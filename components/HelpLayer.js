@@ -39,6 +39,8 @@ const HELP = {
     ["#sec-testnotif", "Test a notification", "Test mode only: makes up a purchase so you can see a notification arrive."],
   ],
   goals: [
+    ["#sec-savetotal", "Set aside in savings", "Your savings account holds everything; this shows how it's divided between your goals and bill funds (like car insurance)."],
+    ["#sec-billfunds", "Bill funds", "Money set aside for bills you pay once or twice a year. Each month's amount is figured from what's still needed and the months left."],
     ["#sec-savings", "Savings goals", "Split your savings into goals and track each one. Leftovers and transfers you mark for a goal count toward it automatically; tap I added money for anything the app can't see."],
     ["#sec-loan", "Loan payoff", "Pick or type an extra monthly amount to see how much sooner you'd be done and the interest you'd save. Extra payments you make show up in the list."],
   ],
@@ -61,7 +63,7 @@ const HELP = {
     [".sheet .chips", "Category", "Pick where this purchase goes. Bills and everyday spending are grouped like the Budget page."],
     ["#oweBox", "Someone's paying me back", "Paid for a group, like dinner? Enter who owes you and how much, or tap Split 2, 3 or 4 ways. Only your share counts against your budget; their share waits in Owed to you until they pay."],
     ["#workBox", "Work expense", "For something your job will pay you back for. It stays out of your budget and waits for the reimbursement."],
-    ["#splitBtn", "Split across categories", "For a store run with more than one kind of thing. Pick the main category for the whole purchase, then add only the items that belong somewhere else. Check Taxed for things that get sales tax and the app adds it at your tax rate (groceries usually aren't taxed in Washington). You can change the rate for one purchase. The main category gets whatever is left."],
+    ["#splitBtn", "Split across categories", "For a store run with more than one kind of thing. Use Put everything in to set one category for every item, then change just the ones that belong somewhere else. In your budget it still shows as one purchase in each category, with that category's share. Check Taxed for things that get sales tax and the app adds it at your tax rate (groceries usually aren't taxed in Washington). You can change the rate for one purchase. The main category gets whatever is left."],
     ["#scanBtn", "Scan receipt", "Take a photo and the app reads each item and price, then suggests a category for each one. Sales tax is taken from the receipt and spread across only the taxed items by price, so each category gets its true share. Change anything before saving. Each scan costs about a tenth of a cent from your Claude API credit."],
     [".sheet .receipt", "Receipt photo", "Keep a picture of the receipt with the purchase (always free). Wrong receipt? Remove it; if you'd scanned it, its items are cleared too."],
     ["#note", "Note", "What it was for. Some categories (like Miscellaneous) require one so you remember later."],
