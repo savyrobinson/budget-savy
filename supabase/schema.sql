@@ -280,3 +280,23 @@ create table if not exists public.link_sessions (
 alter table public.link_sessions enable row level security;
 revoke all on public.link_sessions from anon, authenticated;
 grant all on public.link_sessions to service_role;
+
+-- Loan payments (also in updates/010-loan-payments.sql)
+alter table public.goals add column if not exists payments        jsonb not null default '[]'::jsonb; -- payments you entered: [{id, date, amount, kind: regular|extra}]
+alter table public.goals add column if not exists pay_category_id uuid references public.categories(id) on delete set null; -- e.g. "Car payment": those charges count as loan payments
+
+-- Manual accounts (also in updates/011-manual-accounts.sql)
+create table if not exists public.manual_accounts (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name       text not null,
+  type       text not null check (type in ('depository','credit','other')),
+  balance    numeric not null default 0,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+alter table public.manual_accounts enable row level security;
+drop policy if exists "own manual accounts" on public.manual_accounts;
+create policy "own manual accounts" on public.manual_accounts for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.manual_accounts to authenticated;
+grant all on public.manual_accounts to service_role;

@@ -46,6 +46,7 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
   const [goals, setGoals] = useState([]);
   const [moves, setMoves] = useState([]);
   const [settings, setSettings] = useState({});
+  const [manualAccounts, setManualAccounts] = useState([]);
   const [rules, setRules] = useState([]);
   const [ruleOffer, setRuleOffer] = useState(null); // {merchant, category_id}
   const [help, setHelp] = useState(false);
@@ -122,11 +123,12 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
         await supabase.from("transactions").update(patch.deposit).eq("id", deposit.id);
       }
       setCats(c); setAccounts(a); setTx(t); setGoals(g); setMoves(m); setError("");
-      const [{ data: us }, { data: ru }] = await Promise.all([
+      const [{ data: us }, { data: ru }, { data: ma }] = await Promise.all([
         supabase.from("user_settings").select("*").eq("user_id", session.user.id).maybeSingle(),
         supabase.from("merchant_rules").select("*"),
+        supabase.from("manual_accounts").select("*").order("created_at"),
       ]);
-      setSettings(us || {}); setRules(ru || []);
+      setSettings(us || {}); setRules(ru || []); setManualAccounts(ma || []);
     } catch (e) { setError(e.message); setCats((x) => x ?? []); }
   }, [session]);
 
@@ -192,7 +194,7 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
 
   const rollovers = rolloversFor(moves, thisMonth());
   const ctx = { cats, accounts, tx, api, load, saveTx, flash, setError, openTx: setOpenTx, openAdd: setAddOpen, plaidEnv, session, setCats, goals, setGoals, moves, rollovers,
-    settings, setSettings, rules, setRules, offerRule, receiptScanning, scanReady: !!receiptScanning && settings.scan_enabled !== false };
+    settings, setSettings, rules, setRules, manualAccounts, goGoals: () => { setTab("goals"); window.scrollTo(0, 0); }, offerRule, receiptScanning, scanReady: !!receiptScanning && settings.scan_enabled !== false };
   const current = tx.find((t) => t.id === openTx);
 
   return (

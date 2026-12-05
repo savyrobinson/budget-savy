@@ -18,6 +18,7 @@ export async function GET() {
     extras: false,
     payback: false,
     golive: false,
+    manual: false,
   };
   if (checks.supabaseUrl && checks.supabaseSecretKey) {
     try {
@@ -35,6 +36,8 @@ export async function GET() {
       checks.payback = !pb.error;
       const gl = await admin().from("link_sessions").select("id", { head: true, count: "exact" });
       checks.golive = !gl.error;
+      const ma = await admin().from("manual_accounts").select("id", { head: true, count: "exact" });
+      checks.manual = !ma.error;
     } catch (_) {}
   }
   return Response.json({ plaidEnv: PLAID_ENV, checks, receiptScanning: Boolean(process.env.ANTHROPIC_API_KEY) });

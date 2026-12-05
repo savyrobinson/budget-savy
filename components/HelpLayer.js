@@ -32,8 +32,9 @@ const HELP = {
   ],
   accounts: [
     ["#linkBtn", "Link an account", "Connect a bank, card or loan through Plaid. You sign in inside Plaid's window; the app never sees your bank password."],
+    ["#addAcctBtn", "Add by hand", "Add an account you don't want to link, like a loan you're paying off soon. Loans also show in Goals, where the payments you enter lower the balance. Other accounts are a name and balance you update yourself."],
     ["#syncBtn", "Sync now", "Pull the latest purchases and balances. The app also syncs when you open it and once a day on its own."],
-    ["#sec-totals", "Totals", "Cash in checking and savings, and what you owe on cards and loans."],
+    ["#sec-totals", "Totals", "Cash in checking and savings, and what you owe on cards and loans, including accounts you added by hand and loans you track in Goals."],
     ["#sec-accounts", "Your accounts", "Tap an account to give it a nickname."],
     ["#sec-testnotif", "Test a notification", "Test mode only: makes up a purchase so you can see a notification arrive."],
   ],

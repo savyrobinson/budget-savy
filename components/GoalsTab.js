@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { payoff, payoffDate, loanBalance, loanExtras, goalSaved } from "@/lib/goals";
+import { payoff, payoffDate, loanPayments, goalSaved } from "@/lib/goals";
 import { shortDate } from "@/lib/format";
 import { thisMonth, todayStr, r2 } from "@/lib/budget";
 import { money } from "@/lib/format";
 
-export default function GoalsTab({ goals, setGoals, accounts, tx, moves, session, load, flash, setError }) {
+export default function GoalsTab({ goals, setGoals, accounts, tx, moves, cats, session, load, flash, setError }) {
   const [form, setForm] = useState(null); // null | {kind} | goal being edited
   const loans = goals.filter((g) => g.kind === "loan");
   const saves = goals.filter((g) => g.kind === "savings");
@@ -23,10 +23,10 @@ export default function GoalsTab({ goals, setGoals, accounts, tx, moves, session
         <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
       </section>
 
-      {loans.map((g, i) => <LoanGoal key={g.id} first={i === 0} g={g} accounts={accounts} tx={tx} moves={moves} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
+      {loans.map((g, i) => <LoanGoal key={g.id} first={i === 0} g={g} accounts={accounts} tx={tx} moves={moves} cats={cats} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>
 
-      {form && <GoalForm g={form} accounts={accounts} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
+      {form && <GoalForm g={form} accounts={accounts} cats={cats} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
     </>
   );
 }
@@ -64,10 +64,14 @@ function SavingsGoal({ g, saved, session, load, flash, setError, onEdit }) {
 
 const PRESETS = [0, 25, 50, 100, 200];
 
-function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit, first }) {
+function LoanGoal({ g, accounts, tx, moves, cats, setGoals, setError, onEdit, first }) {
   const [extra, setExtra] = useState(Number(g.extra) || 0);
-  const balance = loanBalance(g, accounts, tx, moves);
-  const extras = loanExtras(g, tx, moves);
+  const [adding, setAdding] = useState(false);
+  const [np, setNp] = useState({ date: todayStr(), amount: g.payment ? String(g.payment) : "", kind: "regular" });
+  const [showAll, setShowAll] = useState(false);
+  const linked = g.account_id && accounts.find((a) => a.id === g.account_id);
+  const pays = loanPayments(g, tx, moves, cats);
+  const balance = linked ? Number(linked.current_balance) || 0 : pays.balance;
   const base = payoff(balance, g.apr, g.payment, 0);
   const plan = payoff(balance, g.apr, g.payment, extra);
   const missing = !g.apr || !g.payment;
@@ -79,28 +83,59 @@ function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit, first })
     const { error } = await supabase.from("goals").update({ extra: x }).eq("id", g.id);
     if (error) setError(error.message);
   }
+  async function savePayments(list) {
+    setGoals((l) => l.map((y) => (y.id === g.id ? { ...y, payments: list } : y)));
+    const { error } = await supabase.from("goals").update({ payments: list }).eq("id", g.id);
+    if (error) setError(error.message.includes("payments") ? `${error.message}. Did you run supabase/updates/010-loan-payments.sql?` : error.message);
+  }
+  async function addPayment() {
+    const amount = Math.round(parseFloat(np.amount) * 100) / 100;
+    if (!(amount > 0) || !np.date) return setError("Enter the payment date and amount.");
+    await savePayments([...(g.payments || []), { id: Math.random().toString(36).slice(2, 10), date: np.date, amount, kind: np.kind }]);
+    setAdding(false); setNp({ date: todayStr(), amount: g.payment ? String(g.payment) : "", kind: "regular" });
+  }
+  const src = { manual: "Added by you", bill: "From checking", transfer: "Transfer", leftovers: "Leftovers", "manual-move": "Extra payment" };
 
   return (
     <section className="card" id={first ? "sec-loan" : undefined}>
       <div className="top"><h2>Pay off {g.name}</h2><button className="linkbtn" type="button" onClick={onEdit}>Edit</button></div>
       <div className="sumrows">
-        <div><span>Balance{g.account_id ? "" : " (you entered)"}</span><b>{money(balance)}</b></div>
+        <div><span>Balance{linked ? "" : " now"}</span><b>{money(balance)}</b></div>
+        {!linked && g.balance != null && <div><span>Started at</span><b>{money(Number(g.balance))} <small className="muted">on {shortDate(g.balance_date || todayStr())}</small></b></div>}
         {g.apr ? <div><span>Interest rate</span><b>{Number(g.apr)}%</b></div> : null}
         {g.payment ? <div><span>Monthly payment</span><b>{money(g.payment)}</b></div> : null}
       </div>
-      {extras.length > 0 && (
-        <div className="field">
-          <label>Extra payments</label>
-          {extras.slice(0, 5).map((x, i) => (
-            <div className="sumrows" key={i} style={{ marginTop: 0 }}>
-              <div><span>{shortDate(x.date)} · {x.what}{g.account_id ? "" : x.counted ? "" : " (already in the balance you entered)"}</span><b>{money(x.amount)}</b></div>
+
+      <div className="field" id="loanPays">
+        <div className="top"><label>Payments</label>{!linked && !adding && <button type="button" className="mini" onClick={() => setAdding(true)}>+ Add a payment</button>}</div>
+        {adding && (
+          <div className="optbox">
+            <div className="slrow">
+              <input type="date" max={todayStr()} value={np.date} onChange={(e) => setNp({ ...np, date: e.target.value })} aria-label="Payment date" />
+              <div className="moneyin"><span>$</span><input type="number" inputMode="decimal" step="0.01" min="0" value={np.amount} onChange={(e) => setNp({ ...np, amount: e.target.value })} aria-label="Payment amount" /></div>
             </div>
-          ))}
-          <span className="sm muted">{g.account_id
-            ? "The balance comes from your linked loan account, so it drops when the lender posts the payment."
-            : "Extra payments made after you entered the balance come off it here. Payments before that date are already in the balance you typed."}</span>
-        </div>
-      )}
+            <div className="chips">
+              <button type="button" className="chip" aria-pressed={np.kind === "regular"} onClick={() => setNp({ ...np, kind: "regular" })}>Regular payment</button>
+              <button type="button" className="chip" aria-pressed={np.kind === "extra"} onClick={() => setNp({ ...np, kind: "extra" })}>Extra (all principal)</button>
+            </div>
+            <div className="btns"><button type="button" className="mini go" onClick={addPayment}>Add payment</button><button type="button" className="mini" onClick={() => setAdding(false)}>Cancel</button></div>
+          </div>
+        )}
+        {!pays.list.length && <span className="sm muted">No payments yet.{linked ? "" : " Add past payments, or pick the category your payments come from (tap Edit) so they're counted automatically."}</span>}
+        {(showAll ? pays.list : pays.list.slice(0, 6)).map((p) => (
+          <div className="row" key={`${p.source}${p.id}`}>
+            <div className="name">{shortDate(p.date)} · {p.kind === "extra" ? "Extra payment" : "Payment"}</div>
+            <div className="amt">{money(p.amount)}</div>
+            <div className="sub">
+              {src[p.source]}
+              {linked ? "" : p.counted ? (p.kind === "regular" && p.interest ? ` · ${money(p.principal)} principal, ${money(p.interest)} interest` : " · all principal") : " · before your starting balance date"}
+              {p.source === "manual" && <> · <button type="button" className="linkbtn" style={{ padding: 0 }} onClick={() => savePayments((g.payments || []).filter((x) => x.id !== p.id))}>Remove</button></>}
+            </div>
+          </div>
+        ))}
+        {pays.list.length > 6 && !showAll && <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => setShowAll(true)}>Show all {pays.list.length}</button>}
+        <span className="sm muted">{linked ? "The balance comes from your linked loan account." : "Payments after the starting date lower the balance: regular payments by their principal (estimated from your interest rate), extra payments by the full amount."}</span>
+      </div>
       {missing ? <span className="sm muted">Add the interest rate and monthly payment (tap Edit) to see your payoff plan.</span> : (
         <>
           <div className="field"><label>Extra each month</label>
@@ -123,11 +158,12 @@ function LoanGoal({ g, accounts, tx, moves, setGoals, setError, onEdit, first })
   );
 }
 
-function GoalForm({ g, accounts, session, onClose, load, flash, setError }) {
+function GoalForm({ g, accounts, cats = [], session, onClose, load, flash, setError }) {
   const isLoan = g.kind === "loan";
   const [f, setF] = useState({
     name: g.name || "", target: g.target ?? "", saved_start: g.saved_start || "",
     account_id: g.account_id || "", balance: g.balance ?? "", apr: g.apr ?? "", payment: g.payment ?? "",
+    balance_date: g.balance_date || todayStr(), pay_category_id: g.pay_category_id || "",
   });
   const [del, setDel] = useState(false);
   const loanAccts = accounts.filter((a) => a.type === "loan");
@@ -136,7 +172,7 @@ function GoalForm({ g, accounts, session, onClose, load, flash, setError }) {
   async function save() {
     if (!f.name.trim()) return setError("Give it a name");
     const row = isLoan
-      ? { name: f.name.trim(), account_id: f.account_id || null, balance: n(f.balance), balance_date: f.account_id ? null : todayStr(), apr: n(f.apr), payment: n(f.payment) }
+      ? { name: f.name.trim(), account_id: f.account_id || null, balance: n(f.balance), balance_date: f.account_id ? null : f.balance_date || todayStr(), apr: n(f.apr), payment: n(f.payment), pay_category_id: f.pay_category_id || null }
       : { name: f.name.trim(), target: n(f.target), saved_start: n(f.saved_start) || 0 };
     const { error } = g.id
       ? await supabase.from("goals").update(row).eq("id", g.id)
@@ -173,7 +209,16 @@ function GoalForm({ g, accounts, session, onClose, load, flash, setError }) {
                   {loanAccts.map((a) => <option key={a.id} value={a.id}>{a.nickname || a.name} ••{a.mask}</option>)}
                 </select></div>
             )}
-            {!f.account_id && field("balance", "Current balance", { money: true, hint: "From your latest loan statement. Update it now and then." })}
+            {!f.account_id && field("balance", "Balance", { money: true, hint: "From a loan statement. Payments after the date below are subtracted automatically." })}
+            {!f.account_id && field("balance_date", "Balance as of", { type: "date" })}
+            {!f.account_id && (
+              <div className="field"><label htmlFor="g_paycat">Payments come from</label>
+                <select id="g_paycat" value={f.pay_category_id} onChange={(e) => setF({ ...f, pay_category_id: e.target.value })}>
+                  <option value="">Only payments I add by hand</option>
+                  {cats.filter((c) => c.grp === "bills").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <span className="sm muted">Pick your car payment bill and the payments from checking count automatically.</span></div>
+            )}
             {field("apr", "Interest rate (APR %)", { type: "number", placeholder: "e.g. 7.4" })}
             {field("payment", "Monthly payment", { money: true })}
           </>

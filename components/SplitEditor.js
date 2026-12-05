@@ -5,9 +5,9 @@ import { money } from "@/lib/format";
 
 // The items in a split purchase. Manual splits list only the exceptions; the
 // main category gets the rest. Scanned receipts list every item.
-export default function SplitEditor({ lines, setLines, cats, rate, setRate, makeStd, setMakeStd, stdRate, result, fromReceipt }) {
+export default function SplitEditor({ lines, setLines, cats, rate, setRate, makeStd, setMakeStd, stdRate, result, fromReceipt, receiptRate }) {
   const set = (i, patch) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const needsRate = lines.some((l) => l.taxed && l.tax == null);
+  const needsRate = lines.some((l) => l.taxed); // any taxed item: show the rate for this purchase
   const spendCats = cats.filter((c) => c.grp !== "income");
 
   return (
@@ -46,6 +46,7 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
       {needsRate && (
         <div className="field">
           <label htmlFor="taxRate">Sales tax rate for this purchase (%)</label>
+          {receiptRate != null && <span className="sm muted">Read from the receipt: {receiptRate}%.{Number(rate) !== Number(receiptRate) ? " You changed it, so tax is figured at your rate." : ""}</span>}
           <input id="taxRate" type="number" inputMode="decimal" step="0.01" min="0" max="20" placeholder="e.g. 8.1" value={rate ?? ""} onChange={(e) => setRate(e.target.value === "" ? null : Number(e.target.value))} />
           {Number(rate) !== Number(stdRate) && rate != null && (
             <label className="checkrow"><input type="checkbox" checked={makeStd} onChange={(e) => setMakeStd(e.target.checked)} /> Make {rate}% my standard rate{stdRate != null ? ` (now ${stdRate}%)` : ""}</label>
@@ -58,6 +59,7 @@ export default function SplitEditor({ lines, setLines, cats, rate, setRate, make
         ? <div className="err">{result.error}</div>
         : <div className="sumrows">
             {result.splits.map((sp) => <div key={sp.category_id}><span>{cats.find((c) => c.id === sp.category_id)?.name}</span><b>{money(sp.amount)}</b></div>)}
+            {result.adjusted ? <span className="sm muted">Took {money(-result.adjusted)} off the biggest category so it matches the charge.</span> : null}
           </div>)}
     </div>
   );

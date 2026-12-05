@@ -14,8 +14,9 @@ import { supabase as sb } from "@/lib/supabaseBrowser";
 // The purchase screen: pick a category, add a note, approve.
 export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, flash, openAdd, load, setError, setCats, goals = [], settings = {}, setSettings, session, api, offerRule, scanReady, onHelp }) {
   const isSplit0 = effectiveCategory(t, cats) === SPLIT;
+  const draft = !isSplit0 && t.lines?.receipt && t.lines.items?.length > 0; // a scan you didn't save yet
   // Main category: for a split, the one that got the rest (or the biggest share).
-  const [sel, setSel] = useState(() => isSplit0 ? (t.lines?.main || [...t.splits].sort((a, b) => b.amount - a.amount)[0]?.category_id)
+  const [sel, setSel] = useState(() => draft && t.lines.main ? t.lines.main : isSplit0 ? (t.lines?.main || [...t.splits].sort((a, b) => b.amount - a.amount)[0]?.category_id)
     : t.work || t.category === REPAY || t.category === REIMB ? suggestCategory({ ...t, category: null }, cats) : effectiveCategory(t, cats));
   // Someone paying me back / work expense (money going out)
   const [owe, setOwe] = useState(!!t.iou && t.iou.status !== "forgiven");
@@ -32,10 +33,15 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
   const [extra, setExtra] = useState(t.reimb_amount || t.bonus_amount ? String(r2((Number(t.reimb_amount) || 0) + (Number(t.bonus_amount) || 0))) : "");
   const [extraKind, setExtraKind] = useState(t.extra_kind || "Bonus");
   const [rmArmed, setRmArmed] = useState(false);
-  const [split, setSplit] = useState(isSplit0);
+  const [split, setSplit] = useState(isSplit0 || draft);
   const [lines, setLines] = useState(() => (t.lines?.items || []));
   const [fromReceipt, setFromReceipt] = useState(!!t.lines?.receipt);
-  const [rate, setRate] = useState(() => t.tax_rate ?? settings.tax_rate ?? null);
+  const [rate, setRateRaw] = useState(() => t.tax_rate ?? t.lines?.receiptRate ?? settings.tax_rate ?? null);
+  const [receiptRate, setReceiptRate] = useState(t.lines?.receiptRate ?? null);
+  const [dirty, setDirty] = useState(false);
+  // Changing the rate re-figures tax on the taxed items at that rate (instead of the receipt's split).
+  const setRate = (v) => { setRateRaw(v); setLines((l) => l.map((x) => (x.taxed ? { ...x, tax: null } : x))); setDirty(true); };
+  const editLines = (l) => { setLines(l); setDirty(true); };
   const [makeStd, setMakeStd] = useState(false);
   const [photo, setPhoto] = useState(null);   // shown image (signed URL or just-taken photo)
   const [path, setPath] = useState(t.receipt_path || null);
@@ -62,7 +68,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
   const where = t.manual ? `${t.paid_with || "Cash"} · added by you` : acct ? `${acct.nickname || acct.name} ••${acct.mask}` : "";
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
   const total = Math.abs(t.amount);
-  const result = useMemo(() => split ? buildSplits(total, sel, lines.filter((l) => Number(l.price)), rate) : null, [split, total, sel, lines, rate]);
+  const result = useMemo(() => split ? buildSplits(total, sel, lines.filter((l) => Number(l.price)), rate, fromReceipt) : null, [split, total, sel, lines, rate, fromReceipt]);
   const canSplit = sel !== TRANSFER && cat?.grp !== "income" && !isFundBill(cat) && !work && !owe;
   const outgoing = t.amount > 0, incoming = t.amount < 0;
   const special = incoming && inKind !== "normal"; // payback or reimbursement: no category needed
@@ -108,10 +114,16 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
       if (!r.items?.length) throw new Error("Couldn't find any items on that receipt.");
       const items = allocTax(r.items, r.tax).map((i) => ({ ...i }));
       setLines(items); setSplit(true); setFromReceipt(true);
+      // The tax rate on this receipt: printed on it, or worked out from the tax and the taxed items.
+      const taxedSub = items.filter((i) => i.taxed).reduce((s2, i) => s2 + (Number(i.price) || 0), 0);
+      const rr = r.tax_rate || (r.tax > 0 && taxedSub > 0 ? Math.round((r.tax / taxedSub) * 10000) / 100 : null);
+      setRateRaw(rr ?? rate); setReceiptRate(rr);
       // Main category = the one with the most money on the receipt.
       const by = {}; items.forEach((i) => { if (i.category_id) by[i.category_id] = (by[i.category_id] || 0) + i.price + i.tax; });
       const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0];
       if (top) setSel(top);
+      // Keep the scan with the purchase right away, even if you close it before saving.
+      await saveTx(t.id, { lines: { items, main: top || sel, receipt: true, receiptRate: rr }, tax_rate: rr ?? null });
       const sum = r2(items.reduce((s, i) => s + (Number(i.price) || 0) + (i.tax || 0), 0));
       setScanNote(Math.abs(sum - total) > 0.5
         ? `The receipt adds up to ${money(sum)}, but the charge was ${money(total)}. The difference goes to the main category. Check the items.`
@@ -162,8 +174,8 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
       if (result.error) return;
       if (result.splits.length < 2) { setSplit(false); }
       else {
-        const usedRate = lines.some((l) => l.taxed && l.tax == null) ? rate : null;
-        await saveTx(t.id, { category: SPLIT, splits: result.splits, lines: { items: lines.filter((l) => Number(l.price)), main: sel, receipt: fromReceipt },
+        const usedRate = lines.some((l) => l.taxed) ? rate : null;
+        await saveTx(t.id, { category: SPLIT, splits: result.splits, lines: { items: lines.filter((l) => Number(l.price)), main: sel, receipt: fromReceipt, receiptRate },
           tax_rate: usedRate, note: note.trim() || null, reviewed: true, fund_role: null, bill_part: null, goal_id: null });
         if (makeStd && usedRate != null) {
           setSettings?.((x) => ({ ...x, tax_rate: usedRate }));
@@ -186,6 +198,13 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
     if (sel !== TRANSFER && t.amount > 0 && (t.merchant || "").trim()) offerRule?.(t.merchant, sel);
     onClose();
   }
+  // Closing without saving keeps an unsaved scan (and your edits to it) for later.
+  async function close() {
+    if (split && fromReceipt && lines.length && (dirty || !t.lines?.receipt)) {
+      await saveTx(t.id, { lines: { items: lines, main: sel, receipt: true, receiptRate }, tax_rate: rate ?? null });
+    }
+    onClose();
+  }
   async function del() {
     if (!delArmed) return setDelArmed(true);
     const { error } = await supabase.from("transactions").delete().eq("id", t.id);
@@ -201,7 +220,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
 
   return (
     <>
-      <div className="scrim" onClick={onClose} />
+      <div className="scrim" onClick={close} />
       <section className="sheet" role="dialog" aria-modal="true" aria-label="Purchase">
         <div className="sheettop"><div className="grab" /><button type="button" className="iconbtn" aria-label="Help: learn how this works" onClick={onHelp}>?</button></div>
         <div>
@@ -242,7 +261,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
         )}
         {busy && <div className="reading"><i />{busy}</div>}
         {scanNote && <div className="sm muted">{scanNote}</div>}
-        {split && <SplitEditor lines={lines} setLines={setLines} cats={cats} rate={rate} setRate={setRate} makeStd={makeStd} setMakeStd={setMakeStd}
+        {split && <SplitEditor lines={lines} setLines={editLines} receiptRate={receiptRate} cats={cats} rate={rate} setRate={setRate} makeStd={makeStd} setMakeStd={setMakeStd}
           stdRate={settings.tax_rate ?? null} result={result} fromReceipt={fromReceipt} />}
 
         {sel === TRANSFER && goals.length > 0 && t.amount > 0 && (
@@ -299,7 +318,7 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
         )}
 
         <div className="actions">
-          <button className="btn" type="button" onClick={onClose}>Later</button>
+          <button className="btn" type="button" onClick={close}>Later</button>
           <button className="btn primary" type="button" onClick={save} disabled={!!busy || shareBad || (special ? (inKind === "repay" ? !iouPick : !workPick.length) : outgoing && work ? false : noteMissing || (split ? !!result?.error : !sel))}>{t.reviewed ? "Save" : "Save & approve"}</button>
         </div>
       </section>

@@ -23,12 +23,13 @@ export async function POST(req) {
     const list = (cats || []).filter((c) => c.grp !== "income").map((c) => `${c.id} | ${c.name} | ${c.type}`).join("\n");
 
     const prompt = `Read this store receipt and reply with ONLY a JSON object, no other text:
-{"store": string, "items": [{"name": string, "qty": number, "unit_price": number, "price": number, "taxed": boolean, "category_id": string}], "subtotal": number, "tax": number, "total": number}
+{"store": string, "items": [{"name": string, "qty": number, "unit_price": number, "price": number, "taxed": boolean, "category_id": string}], "subtotal": number, "tax": number, "tax_rate": number | null, "total": number}
 
 Rules:
 - One entry per item line. "qty" is how many were bought (1 if not shown; weight items like produce: 1). "unit_price" is the price of one (same as price when qty is 1). "price" is what was paid for that line in total (after any discount/coupon on that item; a separate coupon line can be a negative price).
 - "taxed": true if the receipt marks the item as taxable (often a T, TX, or tax-code letter next to the price). If there are no markings, guess: in Washington State, groceries/food are usually not taxed; household goods, pet supplies, alcohol, prepared food and most other things are.
 - "tax" is the total sales tax printed on the receipt (0 if none).
+- "tax_rate" is the sales tax percentage if it's printed (for example 8.9 for "TAX 8.9%"), otherwise null.
 - "category_id": pick the best fit from this list (id | name | kind). Pet food/supplies go to a Pet category if there is one. Food from a grocery store goes to Groceries.
 ${list}
 ${total ? `The card was charged ${Number(total).toFixed(2)}.` : ""}`;
@@ -68,6 +69,6 @@ ${total ? `The card was charged ${Number(total).toFixed(2)}.` : ""}`;
     const cost = (j.usage?.input_tokens || 0) * PRICE_IN + (j.usage?.output_tokens || 0) * PRICE_OUT;
     await db.from("user_settings").upsert({ user_id: user.id, scan_count: (settings?.scan_count || 0) + 1, scan_spent: Number(settings?.scan_spent || 0) + cost }, { onConflict: "user_id" });
 
-    return Response.json({ store: data.store || null, items, subtotal: data.subtotal ?? null, tax: Number(data.tax) || 0, total: data.total ?? null, cost });
+    return Response.json({ store: data.store || null, items, subtotal: data.subtotal ?? null, tax: Number(data.tax) || 0, tax_rate: Number.isFinite(data.tax_rate) && data.tax_rate > 0 && data.tax_rate < 20 ? data.tax_rate : null, total: data.total ?? null, cost });
   } catch (err) { return errorResponse(err); }
 }

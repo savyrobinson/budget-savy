@@ -1,17 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { unlock, disableLock } from "@/lib/lock";
 import { supabase } from "@/lib/supabaseBrowser";
 
 export default function LockScreen({ onUnlock }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  async function go() {
+  async function go(auto = false) {
     setBusy(true); setMsg("");
     try { await unlock(); onUnlock(); }
-    catch (_) { setMsg("Face ID didn't go through. Try again, or sign out and sign back in with your password."); }
+    catch (_) { if (!auto) setMsg("Face ID didn't go through. Try again, or sign out and sign back in with your password."); }
     setBusy(false);
   }
+  // Ask right away when the app opens. If the iPhone wants a tap first, the button is there.
+  const tried = useRef(false);
+  useEffect(() => { if (!tried.current) { tried.current = true; go(true); } }, []);
   return (
     <main className="lock">
       <div className="lockin">
@@ -20,7 +23,7 @@ export default function LockScreen({ onUnlock }) {
         </div>
         <h1>Budget Savy</h1>
         <p className="muted">Locked</p>
-        <button className="btn primary" onClick={go} disabled={busy}>{busy ? "Checking…" : "Unlock with Face ID"}</button>
+        <button className="btn primary" onClick={() => go()} disabled={busy}>{busy ? "Checking…" : "Unlock with Face ID"}</button>
         {msg && <p className="sm">{msg}</p>}
         {msg && <button className="linkbtn" onClick={async () => { disableLock(); await supabase.auth.signOut(); onUnlock(); }}>Sign out</button>}
       </div>
