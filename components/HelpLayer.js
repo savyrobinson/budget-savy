@@ -42,7 +42,7 @@ const HELP = {
     ["#sec-savetotal", "Your savings", "The total in your savings account, and how it's divided: each savings goal, each bill fund (like car insurance), and anything not assigned yet."],
     ["#sec-billfunds", "Bill funds", "Money set aside for bills you pay once or twice a year. Each month's amount is figured from what's still needed and the months left."],
     ["#sec-savings", "Savings goals", "Split your savings into goals and track each one. Leftovers and transfers you mark for a goal count toward it automatically; tap I added money for anything the app can't see."],
-    ["#sec-loan", "Loan payoff", "Add payments as your standard amount, a custom amount (anything over your monthly payment goes all to principal), or a principal-only payment. Tap Match my statement on a payment to use your lender's exact principal. Below, pick an extra monthly amount to see how much sooner you'd be done."],
+    ["#sec-loan", "Loan payoff", "Add payments as your standard amount, a custom amount (anything over your monthly payment goes all to principal), or a principal-only payment. Tap Edit on any payment to change it between regular and principal only, or enter your lender's exact principal. Below, pick an extra monthly amount to see how much sooner you'd be done."],
   ],
   trends: [
     [".seg3", "Views", "By month, this year, or your spending reports."],

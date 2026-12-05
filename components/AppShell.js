@@ -17,7 +17,7 @@ import AddSheet from "./AddSheet";
 import LockScreen from "./LockScreen";
 import { registerWorker } from "@/lib/pushClient";
 import { lockSettings } from "@/lib/lock";
-import { isFundBill, fundRole, addMonths, PERIOD } from "@/lib/bills";
+import { isFundBill, fundRole, addMonths, PERIOD, markSavings } from "@/lib/bills";
 
 const TABS = [
   ["budget", "Budget"],
@@ -122,7 +122,7 @@ export default function AppShell({ session, plaidEnv, receiptScanning }) {
         await supabase.from("transactions").update(patch.purchase).eq("id", purchase.id);
         await supabase.from("transactions").update(patch.deposit).eq("id", deposit.id);
       }
-      setCats(c); setAccounts(a); setTx(t); setGoals(g); setMoves(m); setError("");
+      setCats(c); setAccounts(a); setTx(markSavings(t, a)); setGoals(g); setMoves(m); setError("");
       const [{ data: us }, { data: ru }, { data: ma }] = await Promise.all([
         supabase.from("user_settings").select("*").eq("user_id", session.user.id).maybeSingle(),
         supabase.from("merchant_rules").select("*"),
