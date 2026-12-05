@@ -35,7 +35,8 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
   const matches = (t) => !search || [t.merchant, t.description, t.note, label(effectiveCategory(t, cats)), ...(t.splits || []).map((sp) => label(sp.category_id)), where(t), Math.abs(t.amount).toFixed(2)]
     .some((v) => v && String(v).toLowerCase().includes(search));
   const cutoff = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-  const history = tx.filter((t) => !needsReview(t, cats) && (search ? matches(t) : t.date >= cutoff));
+  // Searching looks through everything, including purchases still waiting for review.
+  const history = tx.filter((t) => (search ? matches(t) : !needsReview(t, cats) && t.date >= cutoff));
   const byDay = {};
   history.forEach((t) => (byDay[t.date] ||= []).push(t));
 
@@ -56,9 +57,9 @@ export default function ActivityTab({ cats, tx, accounts, saveTx, openTx, openAd
           {t.receipt_path && <span className="tag">Receipt</span>}
           {xfer ? <span className="tag">Transfer, not spending</span>
             : c === SPLIT ? t.splits.map((sp) => <span className="tag" key={sp.category_id}>{label(sp.category_id) || "?"} {money(sp.amount)}</span>)
-            : c ? <span className="tag">{isFundBill(cats.find((x) => x.id === c)) ? (fundRole(t) === "set_aside" ? `Set aside: ${label(c)}` : `${label(c)} · paid from fund`) : label(c)}</span>
+            : c ? <span className="tag">{isFundBill(cats.find((x) => x.id === c)) ? (fundRole(t) === "set_aside" ? `Set aside: ${label(c)}` : fundRole(t) === "refund" ? `${label(c)} · refund` : `${label(c)} · paid from fund`) : label(c)}</span>
             : <span className="tag need">Needs category</span>}
-          {plus && !xfer && c !== REPAY && c !== REIMB && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}
+          {plus && !xfer && !(isFundBill(cats.find((x) => x.id === c)) && fundRole(t) === "refund") && c !== REPAY && c !== REIMB && cats.find((x) => x.id === c)?.grp !== "income" && <span className="tag">Return</span>}
           {t.note && <span className="note">“{t.note}”</span>}
         </div>
         <div className="sub">{where(t)}</div>

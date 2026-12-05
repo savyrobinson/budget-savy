@@ -304,9 +304,11 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
             <div className="chips">
               <button type="button" className="chip" aria-pressed={role === "set_aside"} onClick={() => setRole("set_aside")}>Money I set aside for it</button>
               <button type="button" className="chip" aria-pressed={role === "bill_paid"} onClick={() => setRole("bill_paid")}>The bill itself</button>
+              <button type="button" className="chip" aria-pressed={role === "refund"} onClick={() => setRole("refund")}>A refund or credit</button>
             </div>
             <span className="sm muted">{role === "set_aside"
               ? "Goes into the savings fund and counts as this month's set-aside."
+              : role === "refund" ? "Money back from the company. It doesn't change the fund or your budget."
               : "Paid from the savings fund, so it won't count against this month (except any part the fund can't cover)."}</span>
           </div>
         )}

@@ -11,7 +11,7 @@ alter table public.categories add column if not exists due_date     date;       
 alter table public.categories add column if not exists fund_start   numeric not null default 0;         -- money already saved before using the app
 
 -- For yearly / 6-month bills: is this money set aside, or the bill itself?
-alter table public.transactions add column if not exists fund_role text;  -- set_aside | bill_paid
+alter table public.transactions add column if not exists fund_role text;  -- set_aside | bill_paid | refund
 
 -- Reminder bookkeeping and your time zone (so reminders go out on the right day).
 alter table public.user_settings add column if not exists bill_reminders jsonb not null default '{}'::jsonb;
