@@ -34,15 +34,15 @@ const HELP = {
     ["#linkBtn", "Link an account", "Connect a bank, card or loan through Plaid. You sign in inside Plaid's window; the app never sees your bank password."],
     ["#addAcctBtn", "Add by hand", "Add an account you don't want to link, like a loan you're paying off soon. Loans also show in Goals, where the payments you enter lower the balance. Other accounts are a name and balance you update yourself."],
     ["#syncBtn", "Sync now", "Pull the latest purchases and balances. The app also syncs when you open it and once a day on its own."],
-    ["#sec-totals", "Totals", "Cash in checking and savings, and what you owe on cards and loans, including accounts you added by hand and loans you track in Goals."],
+    ["#sec-totals", "Totals", "Cash in checking and savings (with your savings total on its own line), and what you owe on cards and loans, including accounts you added by hand and loans you track in Goals."],
     ["#sec-accounts", "Your accounts", "Tap an account to give it a nickname."],
     ["#sec-testnotif", "Test a notification", "Test mode only: makes up a purchase so you can see a notification arrive."],
   ],
   goals: [
-    ["#sec-savetotal", "Set aside in savings", "Your savings account holds everything; this shows how it's divided between your goals and bill funds (like car insurance)."],
+    ["#sec-savetotal", "Your savings", "The total in your savings account, and how it's divided: each savings goal, each bill fund (like car insurance), and anything not assigned yet."],
     ["#sec-billfunds", "Bill funds", "Money set aside for bills you pay once or twice a year. Each month's amount is figured from what's still needed and the months left."],
     ["#sec-savings", "Savings goals", "Split your savings into goals and track each one. Leftovers and transfers you mark for a goal count toward it automatically; tap I added money for anything the app can't see."],
-    ["#sec-loan", "Loan payoff", "Pick or type an extra monthly amount to see how much sooner you'd be done and the interest you'd save. Extra payments you make show up in the list."],
+    ["#sec-loan", "Loan payoff", "Add payments as your standard amount, a custom amount (anything over your monthly payment goes all to principal), or a principal-only payment. Tap Match my statement on a payment to use your lender's exact principal. Below, pick an extra monthly amount to see how much sooner you'd be done."],
   ],
   trends: [
     [".seg3", "Views", "By month, this year, or your spending reports."],

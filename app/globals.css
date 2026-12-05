@@ -224,3 +224,4 @@ input.needname{border-color:var(--warn);background:color-mix(in srgb,var(--warn)
 .restline{background:color-mix(in srgb,var(--sunk) 60%,var(--surface))}
 .totrow{border-top:1px solid var(--line);padding-top:6px;font-weight:600}
 .totrow span{color:var(--fg)!important}
+.num.big{font-size:1.25rem}

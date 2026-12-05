@@ -67,14 +67,14 @@ export default function TxSheet({ t, tx = [], cats, accounts, saveTx, onClose, f
   // purchase note is only needed if the rest of it goes to that category.
   const needsName = (l) => Number(l.price) && cats.find((c) => c.id === l.category_id)?.note_required && !(l.name || "").trim();
   const unnamed = split ? lines.filter(needsName) : [];
-  const noteMissing = split
-    ? unnamed.length > 0 || (cat?.note_required && (result?.rest ?? 0) > 0.004 && !note.trim())
-    : cat?.note_required && !note.trim();
   const acct = accounts.find((a) => a.id === t.account_id);
   const where = t.manual ? `${t.paid_with || "Cash"} · added by you` : acct ? `${acct.nickname || acct.name} ••${acct.mask}` : "";
   const isReturn = t.amount < 0 && cat?.grp !== "income" && sel !== TRANSFER;
   const total = Math.abs(t.amount);
   const result = useMemo(() => split ? buildSplits(total, sel, lines.filter((l) => Number(l.price)), rate, fromReceipt) : null, [split, total, sel, lines, rate, fromReceipt]);
+  const noteMissing = split
+    ? unnamed.length > 0 || (cat?.note_required && (result?.rest ?? 0) > 0.004 && !note.trim())
+    : cat?.note_required && !note.trim();
   const canSplit = sel !== TRANSFER && cat?.grp !== "income" && !isFundBill(cat) && !work && !owe;
   const outgoing = t.amount > 0, incoming = t.amount < 0;
   const special = incoming && inKind !== "normal"; // payback or reimbursement: no category needed
