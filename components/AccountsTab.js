@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { layoutOrder } from "@/lib/layout";
+import { EditLayoutButton } from "./LayoutEditor";
 import { usePlaidLink } from "react-plaid-link";
 import { supabase } from "@/lib/supabaseBrowser";
 import { money, shortDate } from "@/lib/format";
@@ -13,7 +15,7 @@ const GROUPS = [
   ["Other", (a) => !["depository", "credit", "loan"].includes(a.type)],
 ];
 
-export default function AccountsTab({ accounts, api, load, flash, setError, plaidEnv, goals = [], tx = [], moves = [], cats = [], manualAccounts = [], session, goGoals }) {
+export default function AccountsTab({ accounts, api, load, flash, setError, plaidEnv, goals = [], tx = [], moves = [], cats = [], manualAccounts = [], session, goGoals, settings = {}, setSettings }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(null);
   const [nick, setNick] = useState("");
@@ -82,6 +84,8 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
           <button className="btn" onClick={testPurchase}>Simulate a new purchase</button>
         </div>
       )}
+      {(() => {
+        const blocks = { totals: <>
       {all.length > 0 && (
         <div className="card sumrows" id="sec-totals">
           <div><span>Cash</span><b>{money(cash)}</b></div>
@@ -92,7 +96,10 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
 
       {all.length > 0 && <div className="card sumrows"><div><span>Cash minus what you owe</span><b className={cash - owed < 0 ? "neg" : ""}>{money(cash - owed)}</b></div></div>}
       {!all.length && <div className="card"><span className="sm muted">Nothing linked yet. Tap “Link an account” to start, or add one by hand.</span></div>}
-      {GROUPS.map(([label, f], gi) => {
+        </> };
+        // One block per account group
+        const keyOf = { Cash: "cash", "Credit cards": "credit", Loans: "loans", Other: "other" };
+        GROUPS.forEach(([label, f], gi) => { blocks[keyOf[label]] = (() => {
         const list = all.filter(f);
         if (!list.length) return null;
         return (
@@ -141,7 +148,10 @@ export default function AccountsTab({ accounts, api, load, flash, setError, plai
             </div>
           </section>
         );
-      })}
+      })(); });
+        return layoutOrder(settings, "accounts").map((k) => <Fragment key={k}>{blocks[k]}</Fragment>);
+      })()}
+      <EditLayoutButton page="accounts" settings={settings} setSettings={setSettings} session={session} setError={setError} />
     </>
   );
 }

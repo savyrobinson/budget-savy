@@ -7,11 +7,16 @@ import { money } from "@/lib/format";
 import { NotificationSettings, LockSetting } from "./AlertSettings";
 import BillSettings from "./BillSettings";
 import { ReceiptSettings, RulesSettings, ReminderDays, StartFresh } from "./ExtrasSettings";
+import { LayoutSettings } from "./LayoutEditor";
+
+const STABS = [["budget", "Budget"], ["layout", "Layout"], ["alerts", "Alerts"], ["rules", "Rules"], ["more", "More"]];
 
 export default function SettingsTab(props) {
   const { cats, setCats, load, session, flash, setError, api, tx } = props;
   const [open, setOpen] = useState(null);
   const [del, setDel] = useState(null);
+  const [stab, setStab] = useState(() => { try { return sessionStorage.getItem("bs-settings-tab") || "budget"; } catch (_) { return "budget"; } });
+  const pick = (k) => { setStab(k); try { sessionStorage.setItem("bs-settings-tab", k); } catch (_) {} window.scrollTo(0, 0); };
 
   async function update(c, patch) {
     setCats((list) => list.map((x) => (x.id === c.id ? { ...x, ...patch } : x)));
@@ -45,9 +50,28 @@ export default function SettingsTab(props) {
         <h1>Settings</h1>
         <button type="button" className="btn primary donebtn" onClick={props.closeSettings}>Done</button>
       </div>
-      <NotificationSettings api={api} session={session} flash={flash} setError={setError} />
-      <LockSetting session={session} flash={flash} setError={setError} />
-      <h2 style={{ marginTop: 8 }}>Budget</h2>
+      <div className="settabs" role="tablist">
+        {STABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={stab === k} onClick={() => pick(k)}>{l}</button>)}
+      </div>
+
+      {stab === "alerts" && <>
+        <NotificationSettings api={api} session={session} flash={flash} setError={setError} />
+        <ReminderDays {...props} />
+      </>}
+      {stab === "layout" && <LayoutSettings settings={props.settings} setSettings={props.setSettings} session={session} setError={setError} />}
+      {stab === "rules" && <RulesSettings {...props} />}
+      {stab === "more" && <>
+        <LockSetting session={session} flash={flash} setError={setError} />
+        <ReceiptSettings {...props} />
+        <StartFresh {...props} />
+        <section className="card">
+          <h2>Account</h2>
+          <span className="sm muted">Signed in as {session.user.email}</span>
+          <button type="button" className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </section>
+      </>}
+
+      {stab === "budget" && <>
       <div className="card sumrows" id="sec-budget">
         <div><span>Income</span><b>{money(total("income"))}</b></div>
         <div><span>Bills</span><b>{money(total("bills"))}</b></div>
@@ -95,17 +119,7 @@ export default function SettingsTab(props) {
           <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => add(g.id)}>+ Add a category</button>
         </section>
       ))}
-
-      <ReceiptSettings {...props} />
-      <RulesSettings {...props} />
-      <ReminderDays {...props} />
-      <StartFresh {...props} />
-
-      <section className="card">
-        <h2>Account</h2>
-        <span className="sm muted">Signed in as {session.user.email}</span>
-        <button type="button" className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
-      </section>
+      </>}
     </>
   );
 }

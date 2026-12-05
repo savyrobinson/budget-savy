@@ -300,3 +300,6 @@ drop policy if exists "own manual accounts" on public.manual_accounts;
 create policy "own manual accounts" on public.manual_accounts for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.manual_accounts to authenticated;
 grant all on public.manual_accounts to service_role;
+
+-- 012: section order for Budget, Accounts and Goals
+alter table public.user_settings add column if not exists layout jsonb not null default '{}'::jsonb;

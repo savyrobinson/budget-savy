@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { layoutOrder } from "@/lib/layout";
+import { EditLayoutButton } from "./LayoutEditor";
 import { supabase } from "@/lib/supabaseBrowser";
 import { payoff, payoffDate, loanPayments, goalSaved, savingsBalance } from "@/lib/goals";
 import { shortDate } from "@/lib/format";
@@ -7,7 +9,7 @@ import { thisMonth, todayStr, r2, monthSummary } from "@/lib/budget";
 import { isFundBill } from "@/lib/bills";
 import { money } from "@/lib/format";
 
-export default function GoalsTab({ goals, setGoals, accounts, manualAccounts = [], tx, moves, cats, session, load, flash, setError }) {
+export default function GoalsTab({ goals, setGoals, accounts, manualAccounts = [], tx, moves, cats, session, load, flash, setError, settings = {}, setSettings }) {
   const [form, setForm] = useState(null); // null | {kind} | goal being edited
   const loans = goals.filter((g) => g.kind === "loan");
   const saves = goals.filter((g) => g.kind === "savings");
@@ -23,6 +25,9 @@ export default function GoalsTab({ goals, setGoals, accounts, manualAccounts = [
     <>
       <h1>Goals</h1>
 
+      {(() => {
+        const blocks = {
+          savings: <>
       {(inSavings != null || saves.length > 0 || funds.length > 0) && (
         <section className="card" id="sec-savetotal">
           <div className="top"><h2>Your savings</h2><b className="num big">{money(inSavings ?? assigned)}</b></div>
@@ -35,14 +40,16 @@ export default function GoalsTab({ goals, setGoals, accounts, manualAccounts = [
           {inSavings == null && <span className="sm muted">Link your savings account (or add it by hand with &quot;savings&quot; in the name) to see your full total and what&apos;s not assigned yet.</span>}
         </section>
       )}
-
+      </>,
+          goals: <>
       <section className="card" id="sec-savings">
         <div className="top"><h2>Savings goals</h2>{saves.length > 0 && <span className="sm muted">{money(totalSaved)} saved</span>}</div>
         {!saves.length && <span className="sm muted">Split your savings into goals, like an emergency fund or a trip, and track each one.</span>}
         {saves.map((g) => <SavingsGoal key={g.id} g={g} saved={goalSaved(g, moves, tx)} session={session} load={load} flash={flash} setError={setError} onEdit={() => setForm(g)} />)}
         <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "savings" })}>+ Add a savings goal</button>
       </section>
-
+      </>,
+          funds: <>
       {funds.length > 0 && (
         <section className="card" id="sec-billfunds">
           <h2>Bill funds</h2>
@@ -60,9 +67,15 @@ export default function GoalsTab({ goals, setGoals, accounts, manualAccounts = [
           <span className="sm muted">Set up in Settings → your bill → How often. Set-asides count when you mark a transfer as money set aside for the bill.</span>
         </section>
       )}
-
+      </>,
+          loans: <>
       {loans.map((g, i) => <LoanGoal key={g.id} first={i === 0} g={g} accounts={accounts} tx={tx} moves={moves} cats={cats} setGoals={setGoals} setError={setError} onEdit={() => setForm(g)} />)}
       <button type="button" className="mini" style={{ justifySelf: "start" }} onClick={() => setForm({ kind: "loan" })}>+ Add a loan to pay off</button>
+      </>,
+        };
+        return layoutOrder(settings, "goals").map((k) => <Fragment key={k}>{blocks[k]}</Fragment>);
+      })()}
+      <EditLayoutButton page="goals" settings={settings} setSettings={setSettings} session={session} setError={setError} />
 
       {form && <GoalForm g={form} accounts={accounts} cats={cats} session={session} onClose={() => setForm(null)} load={load} flash={flash} setError={setError} />}
     </>

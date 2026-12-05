@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 const HELP = {
   common: [
     ["nav.tabs", "Pages", "Budget, Activity, Accounts, Goals and Trends. Tap one while help is on to learn about that page too."],
-    ["#gearBtn", "Settings", "Your budget amounts, bills, notifications, Face ID, sales tax, receipt scanning, merchant rules and reminder timing."],
+    ["#gearBtn", "Settings", "Tabs across the top: Budget (categories and amounts), Layout (section order), Alerts, Rules and More (Face ID, receipts, sales tax, your account)."],
   ],
   budget: [
     [".monthnav", "Months", "Look back at earlier months. Arrows move one month at a time."],
@@ -21,6 +21,7 @@ const HELP = {
     ["#sec-income", "Income", "What's come in this month vs. what you expect. Reimbursements and friends paying you back aren't counted as income."],
     ["#sec-bills", "Bills", "Each bill, whether it's paid, and when it's due. Yearly bills show the amount to set aside this month. Tap a bill to see the charges."],
     ["#sec-funds", "Bill savings funds", "For bills you pay once or twice a year, like car insurance. Set the same kind of amount aside every month so the big bill comes out of this fund and doesn't wreck that month's budget. Put in less one month and later months go up a little; put in more and they go down."],
+    [".editlayout", "Edit layout", "Change the order of the sections on this page. Also in Settings → Layout."],
     ["#sec-everyday", "Everyday spending", "Spent vs. budget for each category. The line is today, so you can see if you're on pace. Tap a category to see each purchase."],
   ],
   activity: [
@@ -36,12 +37,14 @@ const HELP = {
     ["#syncBtn", "Sync now", "Pull the latest purchases and balances. The app also syncs when you open it and once a day on its own."],
     ["#sec-totals", "Totals", "Cash in checking and savings (with your savings total on its own line), and what you owe on cards and loans, including accounts you added by hand and loans you track in Goals."],
     ["#sec-accounts", "Your accounts", "Tap an account to give it a nickname."],
+    [".editlayout", "Edit layout", "Change the order of the sections on this page. Also in Settings → Layout."],
     ["#sec-testnotif", "Test a notification", "Test mode only: makes up a purchase so you can see a notification arrive."],
   ],
   goals: [
     ["#sec-savetotal", "Your savings", "The total in your savings account, and how it's divided: each savings goal, each bill fund (like car insurance), and anything not assigned yet."],
     ["#sec-billfunds", "Bill funds", "Money set aside for bills you pay once or twice a year. Each month's amount is figured from what's still needed and the months left."],
     ["#sec-savings", "Savings goals", "Split your savings into goals and track each one. Leftovers and transfers you mark for a goal count toward it automatically; tap I added money for anything the app can't see."],
+    [".editlayout", "Edit layout", "Change the order of the sections on this page. Also in Settings → Layout."],
     ["#sec-loan", "Loan payoff", "Add payments as your standard amount, a custom amount (anything over your monthly payment goes all to principal), or a principal-only payment. Tap Edit on any payment to change it between regular and principal only, or enter your lender's exact principal. Below, pick an extra monthly amount to see how much sooner you'd be done."],
   ],
   trends: [
@@ -52,6 +55,8 @@ const HELP = {
     ["#sec-check", "Budget check", "Categories you're over or under every month. Adjusting the budget to match real life makes the rest of the app more accurate."],
   ],
   settings: [
+    [".settabs", "Settings pages", "Budget: your categories and amounts. Layout: the order of sections on Budget, Accounts and Goals. Alerts: notifications and reminder timing. Rules: stores the app sorts for you. More: Face ID, receipts and sales tax, and your account."],
+    ["#sec-layout", "Page layout", "Pick a page, then drag sections by ≡ or use the arrows. You can also tap Edit layout at the bottom of that page."],
     ["#sec-notif", "Notifications", "Turn on notifications for this phone, send a test, and choose which ones you get."],
     ["#sec-lock", "Face ID lock", "Ask for Face ID when you open the app, and how long you can be away before it locks again."],
     ["#sec-budget", "Your budget", "Tap any category to change its name, amount, section and kind. Bills also have due dates, autopay, reminders, parts and yearly settings."],

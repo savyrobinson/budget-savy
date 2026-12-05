@@ -1,5 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { layoutOrder } from "@/lib/layout";
+import { EditLayoutButton } from "./LayoutEditor";
 import { monthSummary, thisMonth, shiftMonth, monthLabel, r2, todayStr } from "@/lib/budget";
 import { money, shortDate } from "@/lib/format";
 import { isFundBill, billsCalendar, dueDateIn } from "@/lib/bills";
@@ -57,6 +59,9 @@ export default function BudgetTab(props) {
         </div>
       </div>
 
+      {(() => {
+        const blocks = {
+          summary: <>
       <div className="card hero">
         <span className="sm muted">Left for everyday spending</span>
         <div className={`total ${E.left < 0 ? "neg" : ""}`}>{E.left < 0 ? `${money(-E.left)} over` : money(E.left)}</div>
@@ -70,27 +75,8 @@ export default function BudgetTab(props) {
           <div><span>Bills paid</span><b>{S.bills.paidCount} of {S.bills.count} <small>· {money(S.bills.spent, 0)} of {money(S.bills.total, 0)}</small></b></div>
         </div>
       </div>
-
-      {isNow && !decided && prevLeft > 0 && (
-        <button type="button" className="alert" id="leftoversAlert" onClick={() => setLeftovers(true)}>
-          <b>{monthLabel(prev).split(" ")[0]} leftovers: {money(prevLeft)}</b><span>Roll it over, save it, or put it toward a loan →</span>
-        </button>
-      )}
-      {isNow && reportReady && tx.some((t) => t.date.startsWith(prev)) && (
-        <button type="button" className="alert" id="reportAlert" onClick={() => { try { localStorage.setItem("bs-report-seen", prev); } catch (_) {} setReportReady(false); props.goReport?.(prev); }}>
-          <b>Your {monthLabel(prev).split(" ")[0]} report is ready</b><span>What went well, what went over, and ideas to save →</span>
-        </button>
-      )}
-      {isNow && <MovesCard {...props} />}
-      {isNow && <OwedCard {...props} />}
-      {isNow && <WorkCard {...props} />}
-
-      {isNow && reviewCount > 0 && (
-        <button type="button" className="alert" id="reviewAlert" onClick={goActivity}>
-          <b>{reviewCount} purchase{reviewCount === 1 ? "" : "s"} to review</b><span>Approve or pick a category →</span>
-        </button>
-      )}
-
+      </>,
+          income: <>
       <section className="card" id="sec-income">
         <div className="top"><h2>Income</h2><span className="sm muted">{money(S.income.received)} of {money(S.income.expected)}</span></div>
         {S.groups.income.map((c) => (
@@ -104,9 +90,11 @@ export default function BudgetTab(props) {
           </div>
         ))}
       </section>
-
+      </>,
+          calendar: <>
       {isNow && <BillsCalendar items={billsCalendar(S.groups.bills, month)} month={month} />}
-
+      </>,
+          bills: <>
       <section className="card" id="sec-bills">
         <div className="top"><h2>Bills</h2><span className="sm muted">{S.bills.paidCount} of {S.bills.count} paid</span></div>
         {S.groups.bills.map((c) => {
@@ -145,7 +133,8 @@ export default function BudgetTab(props) {
           );
         })}
       </section>
-
+      </>,
+          funds: <>
       {S.groups.bills.some(isFundBill) && (
         <section className="card" id="sec-funds">
           <h2>Bill savings funds</h2>
@@ -167,7 +156,8 @@ export default function BudgetTab(props) {
           <span className="sm muted">To set money aside, move it to savings, then open that transfer in Activity and pick the bill.</span>
         </section>
       )}
-
+      </>,
+          everyday: <>
       <section className="card" id="sec-everyday">
         <div className="top"><h2>Everyday spending</h2><span className="sm muted">{money(E.spent)} of {money(E.budget)}</span></div>
         {S.groups.everyday.map((c) => {
@@ -199,10 +189,40 @@ export default function BudgetTab(props) {
           </div>
         )}
       </section>
+      </>,
+        };
+        const notices = <>
+      {isNow && !decided && prevLeft > 0 && (
+        <button type="button" className="alert" id="leftoversAlert" onClick={() => setLeftovers(true)}>
+          <b>{monthLabel(prev).split(" ")[0]} leftovers: {money(prevLeft)}</b><span>Roll it over, save it, or put it toward a loan →</span>
+        </button>
+      )}
+      {isNow && reportReady && tx.some((t) => t.date.startsWith(prev)) && (
+        <button type="button" className="alert" id="reportAlert" onClick={() => { try { localStorage.setItem("bs-report-seen", prev); } catch (_) {} setReportReady(false); props.goReport?.(prev); }}>
+          <b>Your {monthLabel(prev).split(" ")[0]} report is ready</b><span>What went well, what went over, and ideas to save →</span>
+        </button>
+      )}
+      {isNow && <MovesCard {...props} />}
+      {isNow && <OwedCard {...props} />}
+      {isNow && <WorkCard {...props} />}
+
+      {isNow && reviewCount > 0 && (
+        <button type="button" className="alert" id="reviewAlert" onClick={goActivity}>
+          <b>{reviewCount} purchase{reviewCount === 1 ? "" : "s"} to review</b><span>Approve or pick a category →</span>
+        </button>
+      )}
+      </>;
+        const order = layoutOrder(props.settings, "budget");
+        // Notices sit right under the summary, or at the top if the summary moved.
+        return order[0] === "summary"
+          ? <>{blocks.summary}{notices}{order.slice(1).map((k) => <Fragment key={k}>{blocks[k]}</Fragment>)}</>
+          : <>{notices}{order.map((k) => <Fragment key={k}>{blocks[k]}</Fragment>)}</>;
+      })()}
 
       {isNow && decided && (
         <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => setLeftovers(true)}>Change {monthLabel(prev).split(" ")[0]} leftovers</button>
       )}
+      <EditLayoutButton page="budget" {...props} />
       {leftovers && <LeftoversSheet {...props} month={prev} onClose={() => setLeftovers(false)} />}
     </>
   );

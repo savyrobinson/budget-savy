@@ -38,6 +38,8 @@ export async function GET() {
       checks.golive = !gl.error;
       const ma = await admin().from("manual_accounts").select("id", { head: true, count: "exact" });
       checks.manual = !ma.error;
+      const ly = await admin().from("user_settings").select("layout", { head: true, count: "exact" });
+      checks.layout = !ly.error;
     } catch (_) {}
   }
   return Response.json({ plaidEnv: PLAID_ENV, checks, receiptScanning: Boolean(process.env.ANTHROPIC_API_KEY) });
