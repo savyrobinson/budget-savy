@@ -103,6 +103,8 @@ function LoanGoal({ g, accounts, tx, moves, cats, setGoals, setError, onEdit, fi
   const [adding, setAdding] = useState(false);
   const [np, setNp] = useState({ date: todayStr(), amount: g.payment ? String(g.payment) : "", kind: "regular" });
   const [showAll, setShowAll] = useState(false);
+  const [fixing, setFixing] = useState(null); // payment id being matched to the statement
+  const [fx, setFx] = useState({ principal: "", date: "" });
   const linked = g.account_id && accounts.find((a) => a.id === g.account_id);
   const pays = loanPayments(g, tx, moves, cats);
   const balance = linked ? Number(linked.current_balance) || 0 : pays.balance;
@@ -128,6 +130,14 @@ function LoanGoal({ g, accounts, tx, moves, cats, setGoals, setError, onEdit, fi
     await savePayments([...(g.payments || []), { id: Math.random().toString(36).slice(2, 10), date: np.date, amount, kind: np.kind }]);
     setAdding(false); setNp({ date: todayStr(), amount: g.payment ? String(g.payment) : "", kind: "regular" });
   }
+  async function saveFix(p) {
+    const principal = Math.round(parseFloat(fx.principal) * 100) / 100;
+    if (!(principal >= 0) || principal > p.amount) return setError("Enter the principal from your statement (no more than the payment).");
+    const rest = (g.payments || []).filter((x) => !(x.kind === "fix" && x.ref === p.id));
+    await savePayments([...rest, { id: Math.random().toString(36).slice(2, 10), kind: "fix", ref: p.id, principal, date: fx.date || p.date }]);
+    setFixing(null);
+  }
+  const clearFix = (p) => { savePayments((g.payments || []).filter((x) => !(x.kind === "fix" && x.ref === p.id))); setFixing(null); };
   const src = { manual: "Added by you", bill: "From checking", transfer: "Transfer", leftovers: "Leftovers", "manual-move": "Extra payment" };
 
   return (
@@ -163,12 +173,26 @@ function LoanGoal({ g, accounts, tx, moves, cats, setGoals, setError, onEdit, fi
             <div className="sub">
               {src[p.source]}
               {linked ? "" : p.counted ? (p.kind === "regular" && p.interest ? ` · ${money(p.principal)} principal, ${money(p.interest)} interest` : " · all principal") : " · before your starting balance date"}
-              {p.source === "manual" && <> · <button type="button" className="linkbtn" style={{ padding: 0 }} onClick={() => savePayments((g.payments || []).filter((x) => x.id !== p.id))}>Remove</button></>}
+              {p.fixed ? " (from your statement)" : ""}
+              {!linked && p.counted && p.kind === "regular" && fixing !== p.id && <> · <button type="button" className="linkbtn" style={{ padding: 0 }} onClick={() => { setFixing(p.id); setFx({ principal: "", date: p.date }); }}>{p.fixed ? "Change" : "Match my statement"}</button></>}
+              {p.source === "manual" && <> · <button type="button" className="linkbtn" style={{ padding: 0 }} onClick={() => savePayments((g.payments || []).filter((x) => x.id !== p.id && x.ref !== p.id))}>Remove</button></>}
             </div>
+            {fixing === p.id && (
+              <div className="sub optbox fixbox">
+                <span className="sm muted">Copy these from your loan&apos;s payment history so the balance matches your lender exactly.</span>
+                <div className="slrow">
+                  <div className="field"><label>Principal</label><div className="moneyin"><span>$</span><input type="number" inputMode="decimal" step="0.01" min="0" value={fx.principal} onChange={(e) => setFx({ ...fx, principal: e.target.value })} aria-label="Principal from statement" autoFocus /></div></div>
+                  <div className="field"><label>Posted on</label><input type="date" value={fx.date} onChange={(e) => setFx({ ...fx, date: e.target.value })} aria-label="Date it posted" /></div>
+                </div>
+                <div className="btns"><button type="button" className="mini go" onClick={() => saveFix(p)}>Save</button>
+                  <button type="button" className="mini" onClick={() => setFixing(null)}>Cancel</button>
+                  {p.fixed && <button type="button" className="linkbtn" onClick={() => clearFix(p)}>Go back to the estimate</button>}</div>
+              </div>
+            )}
           </div>
         ))}
         {pays.list.length > 6 && !showAll && <button type="button" className="linkbtn" style={{ justifySelf: "start" }} onClick={() => setShowAll(true)}>Show all {pays.list.length}</button>}
-        <span className="sm muted">{linked ? "The balance comes from your linked loan account." : "Payments after the starting date lower the balance: regular payments by their principal (estimated from your interest rate), extra payments by the full amount."}</span>
+        <span className="sm muted">{linked ? "The balance comes from your linked loan account." : "Payments after the starting date lower the balance: regular payments by their principal (estimated from your interest rate and the days since the last payment; tap Match my statement to use your lender's exact numbers), extra payments by the full amount."}</span>
       </div>
       {missing ? <span className="sm muted">Add the interest rate and monthly payment (tap Edit) to see your payoff plan.</span> : (
         <>
